@@ -321,15 +321,15 @@
   .rank-cards {
     display: flex;
     flex-direction: column;
-    gap: 0.65rem;
+    gap: 0.85rem;
   }
 
   .rank-card {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: 14px;
     box-shadow: var(--shadow);
-    padding: 0.8rem 0.9rem;
+    padding: 1rem 1.05rem 1.1rem;
   }
 
   .rank-card.top {
@@ -341,12 +341,12 @@
     display: flex;
     align-items: baseline;
     gap: 0.6rem;
-    margin-bottom: 0.5rem;
+    margin-bottom: 0.65rem;
   }
 
   .rank-medal {
     font-family: "system-mincho", "Hiragino Mincho ProN", "YuMincho", serif;
-    font-size: 1.15rem;
+    font-size: 1.2rem;
     font-weight: 700;
     color: var(--ink-soft);
     flex: 0 0 auto;
@@ -363,21 +363,26 @@
   }
 
   .rank-score {
-    font-size: 1.15rem;
-    font-weight: 700;
+    font-size: 1.2rem;
+    font-weight: 800;
   }
 
   .rank-margin {
-    font-size: 0.85rem;
+    font-size: 0.82rem;
+    font-weight: 600;
     color: var(--green);
-    margin-bottom: 0.5rem;
+    margin-bottom: 0.3rem;
+  }
+
+  .rank-margin:last-of-type {
+    margin-bottom: 0.75rem;
   }
 
   .fu-setting {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
-    margin-bottom: 0.6rem;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
   }
 
   .fu-setting .fu-value {
@@ -395,19 +400,20 @@
   .tab-bar {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.35rem;
-    margin-bottom: 0.6rem;
+    gap: 0.4rem;
+    margin-bottom: 0.75rem;
   }
 
   .tab-btn {
-    padding: 0.22rem 0.55rem;
-    border-radius: 4px;
+    padding: 0.32rem 0.6rem;
+    border-radius: 6px;
     border: 1px solid var(--border);
-    background: transparent;
+    background: var(--surface-2);
     color: var(--ink-soft);
-    font-size: 0.68rem;
+    font-size: 0.72rem;
     font-weight: 600;
     font-family: inherit;
+    line-height: 1.3;
     cursor: pointer;
     transition: background 0.15s, color 0.15s, border-color 0.15s;
   }
@@ -464,21 +470,21 @@
   .free-form {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
-    margin-bottom: 0.6rem;
+    gap: 0.45rem;
+    margin-bottom: 0.75rem;
     flex-wrap: wrap;
   }
 
   .free-select,
   .free-score-input {
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: 7px;
     background: var(--surface-2);
     color: var(--ink);
     font-family: inherit;
-    font-size: 0.85rem;
+    font-size: 0.88rem;
     font-weight: 700;
-    padding: 0.35rem 0.5rem;
+    padding: 0.45rem 0.6rem;
   }
 
   .free-score-input {
@@ -494,18 +500,20 @@
   .rank-gap {
     font-size: 0.85rem;
     color: var(--ink-soft);
-    margin-bottom: 0.5rem;
+    margin-bottom: 0.6rem;
   }
 
   .rank-gap strong {
     color: var(--red);
-    font-weight: 700;
+    font-weight: 800;
+    font-size: 1rem;
+    margin-left: 0.15rem;
   }
 
   .cond-table {
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
+    gap: 0.4rem;
   }
 
   .cond-row {
@@ -513,10 +521,11 @@
     flex-wrap: wrap;
     justify-content: space-between;
     align-items: baseline;
-    gap: 0.25rem 0.5rem;
-    padding: 0.4rem 0.55rem;
+    gap: 0.25rem 0.6rem;
+    padding: 0.5rem 0.65rem;
     background: var(--surface-2);
-    border-radius: 7px;
+    border: 1px solid transparent;
+    border-radius: 8px;
     font-size: 0.85rem;
   }
 
@@ -525,46 +534,49 @@
   }
 
   .cond-value {
-    font-weight: 700;
+    font-weight: 800;
+    font-size: 0.92rem;
     text-align: right;
   }
 
   .cond-value .pts {
-    font-weight: 400;
+    font-weight: 500;
     color: var(--ink-soft);
-    font-size: 0.78rem;
+    font-size: 0.76rem;
+    margin-left: 0.2rem;
   }
 
   .badge-hako {
     display: inline-block;
-    margin-left: 0.35rem;
-    padding: 0.05rem 0.4rem;
+    margin-left: 0.4rem;
+    padding: 0.1rem 0.45rem;
     border-radius: 999px;
     font-size: 0.68rem;
     font-weight: 700;
     color: var(--red);
-    background: color-mix(in srgb, var(--red) 15%, transparent);
+    background: color-mix(in srgb, var(--red) 16%, transparent);
     white-space: nowrap;
-  }
-
-  .badge-safe {
-    display: inline-block;
-    margin-left: 0.35rem;
-    padding: 0.05rem 0.4rem;
-    border-radius: 999px;
-    font-size: 0.68rem;
-    font-weight: 700;
-    color: var(--green);
-    background: color-mix(in srgb, var(--green) 15%, transparent);
-    white-space: nowrap;
+    vertical-align: middle;
   }
 
   .defense-heading {
-    font-size: 0.68rem;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.72rem;
     font-weight: 700;
     color: var(--ink-soft);
-    letter-spacing: 0.05em;
-    margin: 0.7rem 0 0.35rem;
+    letter-spacing: 0.04em;
+    margin: 0.9rem 0 0.45rem;
+  }
+
+  .defense-heading::before {
+    content: "";
+    width: 0.4rem;
+    height: 0.4rem;
+    border-radius: 999px;
+    background: var(--gold);
+    flex: 0 0 auto;
   }
 
   .defense-heading:first-child {
@@ -629,9 +641,6 @@
         <span class="share-status" id="shareStatus">接続中...</span>
         <button class="share-btn" id="shareBtn" type="button">リンクをコピー</button>
       </div>
-    </section>
-
-    <section>
       <div class="mode-bar" id="modeBar">
         <button class="mode-btn" type="button" data-mode="oorasu">オーラス</button>
         <button class="mode-btn active" type="button" data-mode="other">オーラス以外</button>
@@ -691,30 +700,56 @@
     { name: "倍満", ron: [16000, 24000], tsumoDealerShare: 8000, tsumoNonDealerShare: 4000, tsumoAll: 8000 },
     { name: "三倍満", ron: [24000, 36000], tsumoDealerShare: 12000, tsumoNonDealerShare: 6000, tsumoAll: 12000 },
     { name: "役満", ron: [32000, 48000], tsumoDealerShare: 16000, tsumoNonDealerShare: 8000, tsumoAll: 16000 },
+    { name: "二倍役満", ron: [64000, 96000], tsumoDealerShare: 32000, tsumoNonDealerShare: 16000, tsumoAll: 32000 },
+    { name: "三倍役満", ron: [96000, 144000], tsumoDealerShare: 48000, tsumoNonDealerShare: 24000, tsumoAll: 48000 },
+    { name: "四倍役満", ron: [128000, 192000], tsumoDealerShare: 64000, tsumoNonDealerShare: 32000, tsumoAll: 64000 },
   ];
 
-  const LADDER = [
-    { name: "なんでも出上がり", kind: "anywin" },
-    { name: "テンパイノーテン", kind: "noten" },
-    { name: "満貫", kind: "tier", tier: HIGH_TIERS[0] },
-    { name: "跳満", kind: "tier", tier: HIGH_TIERS[1] },
-    { name: "倍満", kind: "tier", tier: HIGH_TIERS[2] },
-    { name: "三倍満", kind: "tier", tier: HIGH_TIERS[3] },
-    { name: "役満", kind: "tier", tier: HIGH_TIERS[4] },
-  ];
+  function buildLadder(winner, target, others, winnerTiers, honbaRon, honbaTsumoEach, kyoutakuBonus) {
+    const items = [];
 
-  function levelSwing(level, winner, winnerTiers, honbaRon, kyoutakuBonus) {
-    if (level.kind === "noten") return 4000;
-    if (level.kind === "anywin") {
-      const smallest = winnerTiers[0];
-      return 2 * (ronAmount(smallest, winner.isDealer) + honbaRon) + kyoutakuBonus;
-    }
-    return 2 * (ronAmount(level.tier, winner.isDealer) + honbaRon) + kyoutakuBonus;
+    const smallest = winnerTiers[0];
+    items.push({
+      name: "なんでも出上がり",
+      kind: "anywin",
+      swing: ronAmount(smallest, winner.isDealer) + honbaRon + kyoutakuBonus,
+    });
+
+    HIGH_TIERS.forEach((tier) => {
+      items.push({
+        name: `${tier.name}出上がり`,
+        kind: "otherRon",
+        tier,
+        swing: ronAmount(tier, winner.isDealer) + honbaRon + kyoutakuBonus,
+      });
+
+      const payTarget = tsumoPayFrom(tier, winner.isDealer, target.isDealer) + honbaTsumoEach;
+      const payOthers = others.reduce(
+        (sum, o) => sum + tsumoPayFrom(tier, winner.isDealer, o.isDealer) + honbaTsumoEach,
+        0
+      );
+      items.push({
+        name: `${tier.name}ツモ`,
+        kind: "tsumo",
+        tier,
+        swing: 2 * payTarget + payOthers + kyoutakuBonus,
+      });
+
+      items.push({
+        name: `${tier.name}直撃`,
+        kind: "direct",
+        tier,
+        swing: 2 * (ronAmount(tier, winner.isDealer) + honbaRon) + kyoutakuBonus,
+      });
+    });
+
+    items.sort((a, b) => a.swing - b.swing);
+    return items;
   }
 
-  function currentLadderIndex(gap, winner, winnerTiers, honbaRon, kyoutakuBonus) {
-    for (let i = 0; i < LADDER.length; i++) {
-      if (levelSwing(LADDER[i], winner, winnerTiers, honbaRon, kyoutakuBonus) > gap) return i;
+  function currentLadderIndex(ladder, gap) {
+    for (let i = 0; i < ladder.length; i++) {
+      if (ladder[i].swing > gap) return i;
     }
     return -1;
   }
@@ -1015,13 +1050,19 @@
       card.appendChild(fuRow);
 
       if (rank === 1) {
-        const second = sorted[1];
-        const margin = document.createElement("div");
-        margin.className = "rank-margin";
-        margin.textContent = second
-          ? `2位(${second.name})との差 +${fmt(p.score - second.score)}点`
-          : "首位";
-        card.appendChild(margin);
+        if (sorted.length > 1) {
+          sorted.slice(1).forEach((below, i) => {
+            const margin = document.createElement("div");
+            margin.className = "rank-margin";
+            margin.textContent = `${i + 2}位(${below.name})との差 +${fmt(p.score - below.score)}点`;
+            card.appendChild(margin);
+          });
+        } else {
+          const margin = document.createElement("div");
+          margin.className = "rank-margin";
+          margin.textContent = "首位";
+          card.appendChild(margin);
+        }
       }
 
       if (gameMode === "other") {
@@ -1057,18 +1098,33 @@
           if (currentLeader === "nextTurn") {
             opponents.forEach((O) => {
               const gap = p.score - O.score;
-              const curIdx = currentLadderIndex(gap, O, tiersByIndex[O.index], honbaRon, kyoutakuBonus);
-              if (curIdx === -1 || curIdx === LADDER.length - 1) return;
-              const targetLevel = LADDER[curIdx + 1];
+              const rest = opponents.filter((x) => x !== O);
+              const ladder = buildLadder(
+                O,
+                p,
+                rest,
+                tiersByIndex[O.index],
+                honbaRon,
+                honbaTsumoEach,
+                kyoutakuBonus
+              );
+              const curIdx = currentLadderIndex(ladder, gap);
+              if (curIdx === -1) {
+                content.appendChild(infoRow(O.name, "役満を直撃されても安全です"));
+                return;
+              }
+              if (curIdx === ladder.length - 1) {
+                content.appendChild(infoRow(O.name, "すでに役満条件を突きつけています"));
+                return;
+              }
+              const targetLevel = ladder[curIdx + 1];
 
               const oppTitle = document.createElement("div");
               oppTitle.className = "defense-heading";
-              oppTitle.textContent = `${O.name}に${targetLevel.name}条件を突きつけるには(現在:${LADDER[curIdx].name}で届く)`;
+              oppTitle.textContent = `${O.name}に${targetLevel.name}条件を突きつけるには(現在:${ladder[curIdx].name}で届く)`;
               content.appendChild(oppTitle);
 
-              const targetSwing = levelSwing(targetLevel, O, tiersByIndex[O.index], honbaRon, kyoutakuBonus);
-              const virtualO = { ...O, score: O.score + targetSwing };
-              const rest = opponents.filter((x) => x !== O);
+              const virtualO = { ...O, score: O.score + targetLevel.swing };
               const off = computeOffense(
                 tiersByIndex[p.index],
                 p,
@@ -1174,49 +1230,52 @@
             gapEl.innerHTML = `1位(${escapeHtml(O.name)})との差 <strong>${fmt(off.gap)}点</strong>`;
             content.appendChild(gapEl);
 
-            const curIdx = currentLadderIndex(off.gap, p, tiersByIndex[p.index], honbaRon, kyoutakuBonus);
+            const opponentsAll = sorted.filter((x) => x !== p);
+            const others = opponentsAll.filter((x) => x !== O);
+            const ladder = buildLadder(
+              p,
+              O,
+              others,
+              tiersByIndex[p.index],
+              honbaRon,
+              honbaTsumoEach,
+              kyoutakuBonus
+            );
+            const curIdx = currentLadderIndex(ladder, off.gap);
 
             if (curIdx === 0) {
               content.appendChild(
-                infoRow("現状", `すでに${LADDER[0].name}で1位に届きます`)
+                infoRow("現状", `すでに${ladder[0].name}で1位に届きます`)
               );
             } else {
-              const targetLevel = curIdx === -1 ? LADDER[LADDER.length - 1] : LADDER[curIdx - 1];
+              const targetLevel = curIdx === -1 ? ladder[ladder.length - 1] : ladder[curIdx - 1];
 
               const goalTitle = document.createElement("div");
               goalTitle.className = "defense-heading";
               goalTitle.textContent =
                 curIdx === -1
-                  ? `まず${targetLevel.name}条件を得るには(現在は役満でも届かない)`
-                  : `${targetLevel.name}条件を得るには(現在:${LADDER[curIdx].name}が必要)`;
+                  ? `まず${targetLevel.name}条件を得るには(現在は四倍役満でも届かない)`
+                  : `${targetLevel.name}条件を得るには(現在:${ladder[curIdx].name}が必要)`;
               content.appendChild(goalTitle);
 
-              if (targetLevel.kind === "noten") {
-                content.appendChild(
-                  infoRow("目標", "自分がテンパイを取れば、流局時に1位に届きます")
-                );
-              } else {
-                const opponents = sorted.filter((x) => x !== p);
-                const targetSwing = levelSwing(targetLevel, p, tiersByIndex[p.index], honbaRon, kyoutakuBonus);
-                const mOff = computeThresholdOffense(
-                  tiersByIndex[p.index],
-                  p,
-                  opponents,
-                  p.score + Math.max(0, off.gap - targetSwing),
-                  honbaRon,
-                  honbaTsumoEach,
-                  kyoutakuBonus
-                );
-                const mTable = document.createElement("div");
-                mTable.className = "cond-table";
-                mOff.ronResults.forEach((r) => {
-                  mTable.appendChild(condRow(`${r.opp.name}からロン`, r.tier, r.pay, r.busted));
-                });
-                mTable.appendChild(
-                  condRow("自分でツモ", mOff.tsumo.tier, mOff.tsumo.total, mOff.tsumo.busted)
-                );
-                content.appendChild(mTable);
-              }
+              const mOff = computeThresholdOffense(
+                tiersByIndex[p.index],
+                p,
+                opponentsAll,
+                p.score + Math.max(0, off.gap - targetLevel.swing),
+                honbaRon,
+                honbaTsumoEach,
+                kyoutakuBonus
+              );
+              const mTable = document.createElement("div");
+              mTable.className = "cond-table";
+              mOff.ronResults.forEach((r) => {
+                mTable.appendChild(condRow(`${r.opp.name}からロン`, r.tier, r.pay, r.busted));
+              });
+              mTable.appendChild(
+                condRow("自分でツモ", mOff.tsumo.tier, mOff.tsumo.total, mOff.tsumo.busted)
+              );
+              content.appendChild(mTable);
             }
           }
         }
@@ -1301,7 +1360,7 @@
                 defOff.direct.tier,
                 defOff.direct.pay,
                 defOff.direct.busted,
-                "役満でも安全"
+                "四倍役満でも安全"
               )
             );
             const contrib = defOff.tsumo.perOpp.get(p.index);
@@ -1311,7 +1370,7 @@
                 defOff.tsumo.tier,
                 contrib ? contrib.pay : null,
                 contrib ? contrib.busted : false,
-                "役満でも安全"
+                "四倍役満でも安全"
               )
             );
           });
@@ -1488,7 +1547,7 @@
     });
   }
 
-  function condRow(label, tier, points, busted, emptyText = "役満でも不足") {
+  function condRow(label, tier, points, busted, emptyText = "四倍役満でも不足") {
     const row = document.createElement("div");
     row.className = "cond-row";
     if (!tier) {
@@ -1518,7 +1577,7 @@
         return pay > threshold;
       });
       const directPay = directTier ? ronAmount(directTier, O.isDealer) + honbaRon : null;
-      table.appendChild(condRow(`${O.name}へ直撃放銃`, directTier, directPay, false, "役満でも安全"));
+      table.appendChild(condRow(`${O.name}へ直撃放銃`, directTier, directPay, false, "四倍役満でも安全"));
 
       const tsumoTier = findTier(winnerTiers, (t) => {
         const pay = tsumoPayFrom(t, O.isDealer, p.isDealer) + honbaTsumoEach;
@@ -1527,7 +1586,7 @@
       const hanemanValue = HIGH_TIERS[1].ron[O.isDealer ? 1 : 0];
       if (tsumoTier && tsumoTier.ron[O.isDealer ? 1 : 0] <= hanemanValue) {
         const tsumoPay = tsumoPayFrom(tsumoTier, O.isDealer, p.isDealer) + honbaTsumoEach;
-        table.appendChild(condRow(`${O.name}のツモへの支払い`, tsumoTier, tsumoPay, false, "役満でも安全"));
+        table.appendChild(condRow(`${O.name}のツモへの支払い`, tsumoTier, tsumoPay, false, "四倍役満でも安全"));
       }
     });
     return table;
@@ -1547,7 +1606,7 @@
     }
     const row = document.createElement("div");
     row.className = "cond-row";
-    row.innerHTML = `<span class="cond-label">${label}</span><span class="cond-value"><span class="pts">(${rangeText}点動く)</span> <span class="badge-hako">❌ 逆転される</span></span>`;
+    row.innerHTML = `<span class="cond-label">${label}</span><span class="cond-value"><span class="pts">(${rangeText}点動く)</span> <span class="badge-hako">逆転される</span></span>`;
     return row;
   }
 
