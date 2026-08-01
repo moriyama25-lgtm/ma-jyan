@@ -1,0 +1,1699 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>麻雀 逆転点数計算機</title>
+<style>
+  @font-face {
+    font-family: "system-mincho";
+    src: local("Hiragino Mincho ProN"), local("YuMincho"), local("Yu Mincho");
+  }
+
+  :root {
+    --bg: #eee5cf;
+    --bg-felt: #163a2d;
+    --surface: #faf5e6;
+    --surface-2: #f0e8d4;
+    --ink: #2a2116;
+    --ink-soft: #6f6653;
+    --border: #d9cca8;
+    --gold: #a6822f;
+    --red: #a83430;
+    --green: #2f6b4f;
+    --shadow: 0 1px 2px rgba(30, 20, 0, 0.08);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0e2620;
+      --bg-felt: #0a1e19;
+      --surface: #163a2f;
+      --surface-2: #1c483b;
+      --ink: #f1ead9;
+      --ink-soft: #b7ab8e;
+      --border: #2b5748;
+      --gold: #d8b25c;
+      --red: #e2756e;
+      --green: #74c398;
+      --shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --bg: #0e2620;
+    --bg-felt: #0a1e19;
+    --surface: #163a2f;
+    --surface-2: #1c483b;
+    --ink: #f1ead9;
+    --ink-soft: #b7ab8e;
+    --border: #2b5748;
+    --gold: #d8b25c;
+    --red: #e2756e;
+    --green: #74c398;
+    --shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  }
+
+  :root[data-theme="light"] {
+    --bg: #eee5cf;
+    --bg-felt: #163a2d;
+    --surface: #faf5e6;
+    --surface-2: #f0e8d4;
+    --ink: #2a2116;
+    --ink-soft: #6f6653;
+    --border: #d9cca8;
+    --gold: #a6822f;
+    --red: #a83430;
+    --green: #2f6b4f;
+    --shadow: 0 1px 2px rgba(30, 20, 0, 0.08);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Hiragino Sans", "Yu Gothic", "YuGothic", "Noto Sans JP", sans-serif;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.5;
+  }
+
+  .page {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 0 0 3rem;
+  }
+
+  header.hero {
+    background: var(--bg-felt);
+    color: #f1ead9;
+    padding: 2rem 1.25rem 1.6rem;
+    text-align: center;
+  }
+
+  header.hero h1 {
+    font-family: "system-mincho", "Hiragino Mincho ProN", "YuMincho", serif;
+    font-weight: 600;
+    font-size: clamp(1.5rem, 4.5vw, 2.1rem);
+    margin: 0 0 0.4rem;
+    text-wrap: balance;
+    letter-spacing: 0.04em;
+  }
+
+  header.hero p {
+    margin: 0;
+    font-size: 0.9rem;
+    color: #cfc4a4;
+  }
+
+  main {
+    padding: 1.25rem 1rem 0;
+  }
+
+  section {
+    margin-bottom: 1.5rem;
+  }
+
+  h2.section-title {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--ink-soft);
+    letter-spacing: 0.08em;
+    margin: 0 0 0.6rem;
+    text-transform: uppercase;
+  }
+
+  /* --- player input rows --- */
+  .player-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+
+  .player-row {
+    display: grid;
+    grid-template-columns: 2.6rem 1fr;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+
+  .dealer-btn {
+    position: relative;
+  }
+
+  .dealer-btn input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    margin: 0;
+    cursor: pointer;
+  }
+
+  .dealer-btn label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    font-family: "system-mincho", "Hiragino Mincho ProN", "YuMincho", serif;
+    font-size: 1.2rem;
+    font-weight: 700;
+    background: var(--surface-2);
+    color: var(--ink-soft);
+    opacity: 0.4;
+    border-right: 1px solid var(--border);
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s, opacity 0.15s;
+  }
+
+  .dealer-btn input:focus-visible + label {
+    outline: 2px solid var(--gold);
+    outline-offset: -2px;
+  }
+
+  .dealer-btn input:checked + label {
+    background: var(--gold);
+    color: #201704;
+    opacity: 1;
+  }
+
+  .score-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    padding: 0.5rem 0.65rem 0.6rem;
+  }
+
+  .name-line {
+    display: flex;
+    align-items: center;
+  }
+
+  .seat-name {
+    width: 6rem;
+    flex: 0 0 auto;
+    border: none;
+    background: transparent;
+    color: var(--ink-soft);
+    font-weight: 700;
+    font-size: 0.85rem;
+    padding: 0.2rem 0.1rem;
+    border-bottom: 1px solid transparent;
+  }
+
+  .seat-name:focus {
+    outline: none;
+    border-bottom: 1px solid var(--gold);
+  }
+
+  .amount-line {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .step-btn {
+    flex: 0 0 auto;
+    width: 2.1rem;
+    height: 2.1rem;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--ink);
+    font-size: 0.95rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .step-btn:active {
+    transform: translateY(1px);
+  }
+
+  .score-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    text-align: center;
+    font-size: clamp(1.9rem, 8vw, 2.6rem);
+    font-weight: 800;
+    border: none;
+    background: transparent;
+    color: var(--ink);
+    padding: 0;
+  }
+
+  .score-input:focus {
+    outline: none;
+  }
+
+  .score-unit {
+    flex: 0 0 auto;
+    color: var(--ink-soft);
+    font-size: 0.85rem;
+  }
+
+  /* --- extras row: honba / kyoutaku / total check --- */
+  .extras {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.55rem;
+  }
+
+  .extra-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: var(--shadow);
+    padding: 0.55rem 0.6rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+
+  .extra-card .label {
+    font-size: 0.72rem;
+    color: var(--ink-soft);
+    font-weight: 700;
+  }
+
+  .extra-stepper {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .extra-stepper input {
+    width: 100%;
+    text-align: center;
+    font-size: 1rem;
+    font-weight: 700;
+    border: none;
+    background: transparent;
+    color: var(--ink);
+  }
+
+  .extra-stepper input:focus {
+    outline: none;
+  }
+
+  .check-card {
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+  }
+
+  .check-card .status {
+    font-size: 0.95rem;
+    font-weight: 700;
+  }
+
+  .check-card.ok .status { color: var(--green); }
+  .check-card.ng .status { color: var(--red); }
+
+  .check-card .sub {
+    font-size: 0.72rem;
+    color: var(--ink-soft);
+  }
+
+  /* --- results --- */
+  .rank-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+
+  .rank-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    padding: 0.8rem 0.9rem;
+  }
+
+  .rank-card.top {
+    border-color: var(--gold);
+    border-width: 1.5px;
+  }
+
+  .rank-head {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .rank-medal {
+    font-family: "system-mincho", "Hiragino Mincho ProN", "YuMincho", serif;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--ink-soft);
+    flex: 0 0 auto;
+  }
+
+  .rank-card.top .rank-medal {
+    color: var(--gold);
+  }
+
+  .rank-name {
+    font-weight: 700;
+    font-size: 1.02rem;
+    flex: 1 1 auto;
+  }
+
+  .rank-score {
+    font-size: 1.15rem;
+    font-weight: 700;
+  }
+
+  .rank-margin {
+    font-size: 0.85rem;
+    color: var(--green);
+    margin-bottom: 0.5rem;
+  }
+
+  .fu-setting {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-bottom: 0.6rem;
+  }
+
+  .fu-setting .fu-value {
+    font-size: 0.8rem;
+    font-weight: 700;
+    min-width: 3rem;
+    text-align: center;
+  }
+
+  .fu-setting .step-btn {
+    width: 1.7rem;
+    height: 1.7rem;
+  }
+
+  .tab-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-bottom: 0.6rem;
+  }
+
+  .tab-btn {
+    padding: 0.22rem 0.55rem;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--ink-soft);
+    font-size: 0.68rem;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+  }
+
+  .tab-btn:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 1px;
+  }
+
+  .tab-btn.active {
+    background: color-mix(in srgb, var(--gold) 14%, transparent);
+    border-color: var(--gold);
+    color: var(--ink);
+    font-weight: 700;
+  }
+
+  .mode-bar {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 0.7rem;
+  }
+
+  .mode-btn {
+    flex: 1 1 0;
+    padding: 0.5rem 0.6rem;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink-soft);
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+  }
+
+  .mode-btn:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 1px;
+  }
+
+  .mode-btn.active[data-mode="oorasu"] {
+    background: color-mix(in srgb, var(--red) 16%, transparent);
+    border-color: var(--red);
+    color: var(--ink);
+  }
+
+  .mode-btn.active[data-mode="other"] {
+    background: color-mix(in srgb, var(--green) 16%, transparent);
+    border-color: var(--green);
+    color: var(--ink);
+  }
+
+  .free-form {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-bottom: 0.6rem;
+    flex-wrap: wrap;
+  }
+
+  .free-select,
+  .free-score-input {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface-2);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 700;
+    padding: 0.35rem 0.5rem;
+  }
+
+  .free-score-input {
+    width: 6.5rem;
+    text-align: right;
+  }
+
+  .free-form .free-unit {
+    color: var(--ink-soft);
+    font-size: 0.8rem;
+  }
+
+  .rank-gap {
+    font-size: 0.85rem;
+    color: var(--ink-soft);
+    margin-bottom: 0.5rem;
+  }
+
+  .rank-gap strong {
+    color: var(--red);
+    font-weight: 700;
+  }
+
+  .cond-table {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .cond-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.25rem 0.5rem;
+    padding: 0.4rem 0.55rem;
+    background: var(--surface-2);
+    border-radius: 7px;
+    font-size: 0.85rem;
+  }
+
+  .cond-label {
+    color: var(--ink-soft);
+  }
+
+  .cond-value {
+    font-weight: 700;
+    text-align: right;
+  }
+
+  .cond-value .pts {
+    font-weight: 400;
+    color: var(--ink-soft);
+    font-size: 0.78rem;
+  }
+
+  .badge-hako {
+    display: inline-block;
+    margin-left: 0.35rem;
+    padding: 0.05rem 0.4rem;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: var(--red);
+    background: color-mix(in srgb, var(--red) 15%, transparent);
+    white-space: nowrap;
+  }
+
+  .badge-safe {
+    display: inline-block;
+    margin-left: 0.35rem;
+    padding: 0.05rem 0.4rem;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: var(--green);
+    background: color-mix(in srgb, var(--green) 15%, transparent);
+    white-space: nowrap;
+  }
+
+  .defense-heading {
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: var(--ink-soft);
+    letter-spacing: 0.05em;
+    margin: 0.7rem 0 0.35rem;
+  }
+
+  .defense-heading:first-child {
+    margin-top: 0;
+  }
+
+  footer.note {
+    padding: 0 1rem;
+    font-size: 0.75rem;
+    color: var(--ink-soft);
+    text-align: center;
+  }
+
+  @media (max-width: 420px) {
+    .extras { grid-template-columns: 1fr; }
+    .seat-name { width: 2.8rem; }
+  }
+
+  .share-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.7rem;
+    flex-wrap: wrap;
+  }
+
+  .share-status {
+    font-size: 0.75rem;
+    color: var(--ink-soft);
+    flex: 1 1 auto;
+  }
+
+  .share-btn {
+    flex: 0 0 auto;
+    padding: 0.4rem 0.7rem;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .share-btn:active {
+    transform: translateY(1px);
+  }
+</style>
+</head>
+<body>
+
+<div class="page">
+  <header class="hero">
+    <h1>逆転点数計算機</h1>
+    <p>点数を入れるだけで、順位を上げる条件がわかる</p>
+  </header>
+
+  <main>
+    <section>
+      <div class="share-bar">
+        <span class="share-status" id="shareStatus">接続中...</span>
+        <button class="share-btn" id="shareBtn" type="button">リンクをコピー</button>
+      </div>
+    </section>
+
+    <section>
+      <div class="mode-bar" id="modeBar">
+        <button class="mode-btn" type="button" data-mode="oorasu">オーラス</button>
+        <button class="mode-btn active" type="button" data-mode="other">オーラス以外</button>
+      </div>
+    </section>
+
+    <section>
+      <h2 class="section-title">点数入力</h2>
+      <div class="player-rows" id="playerRows"></div>
+    </section>
+
+    <section>
+      <div class="extras">
+        <div class="extra-card">
+          <span class="label">本場</span>
+          <div class="extra-stepper">
+            <button class="step-btn" data-honba="-1" type="button">−</button>
+            <input id="honbaInput" type="number" value="0" min="0" step="1" inputmode="numeric" />
+            <button class="step-btn" data-honba="1" type="button">＋</button>
+          </div>
+        </div>
+        <div class="extra-card">
+          <span class="label">供託(本)</span>
+          <div class="extra-stepper">
+            <button class="step-btn" data-kyoutaku="-1" type="button">−</button>
+            <input id="kyoutakuInput" type="number" value="0" min="0" step="1" inputmode="numeric" />
+            <button class="step-btn" data-kyoutaku="1" type="button">＋</button>
+          </div>
+        </div>
+        <div class="extra-card check-card" id="checkCard">
+          <span class="status" id="checkStatus">-</span>
+          <span class="sub" id="checkSub">開始合計 100,000点</span>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2 class="section-title">逆転条件</h2>
+      <div class="rank-cards" id="rankCards"></div>
+    </section>
+  </main>
+
+  <footer class="note">
+    ※1〜4翻の点数は各カードの「n符まで」の設定(自分の手の符の上限)に応じて計算しています。符を上げるほど少ない翻数で届く場合があります。<br>
+    ※相手を箱下(0点未満)にすると5000点もらってゲーム終了、というルールを加味しています(該当する場合「箱下+5000」と表示)。
+  </footer>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script>
+  const FU_OPTIONS = [20, 25, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130];
+
+  const HIGH_TIERS = [
+    { name: "満貫", ron: [8000, 12000], tsumoDealerShare: 4000, tsumoNonDealerShare: 2000, tsumoAll: 4000 },
+    { name: "跳満", ron: [12000, 18000], tsumoDealerShare: 6000, tsumoNonDealerShare: 3000, tsumoAll: 6000 },
+    { name: "倍満", ron: [16000, 24000], tsumoDealerShare: 8000, tsumoNonDealerShare: 4000, tsumoAll: 8000 },
+    { name: "三倍満", ron: [24000, 36000], tsumoDealerShare: 12000, tsumoNonDealerShare: 6000, tsumoAll: 12000 },
+    { name: "役満", ron: [32000, 48000], tsumoDealerShare: 16000, tsumoNonDealerShare: 8000, tsumoAll: 16000 },
+  ];
+
+  const LADDER = [
+    { name: "なんでも出上がり", kind: "anywin" },
+    { name: "テンパイノーテン", kind: "noten" },
+    { name: "満貫", kind: "tier", tier: HIGH_TIERS[0] },
+    { name: "跳満", kind: "tier", tier: HIGH_TIERS[1] },
+    { name: "倍満", kind: "tier", tier: HIGH_TIERS[2] },
+    { name: "三倍満", kind: "tier", tier: HIGH_TIERS[3] },
+    { name: "役満", kind: "tier", tier: HIGH_TIERS[4] },
+  ];
+
+  function levelSwing(level, winner, winnerTiers, honbaRon, kyoutakuBonus) {
+    if (level.kind === "noten") return 4000;
+    if (level.kind === "anywin") {
+      const smallest = winnerTiers[0];
+      return 2 * (ronAmount(smallest, winner.isDealer) + honbaRon) + kyoutakuBonus;
+    }
+    return 2 * (ronAmount(level.tier, winner.isDealer) + honbaRon) + kyoutakuBonus;
+  }
+
+  function currentLadderIndex(gap, winner, winnerTiers, honbaRon, kyoutakuBonus) {
+    for (let i = 0; i < LADDER.length; i++) {
+      if (levelSwing(LADDER[i], winner, winnerTiers, honbaRon, kyoutakuBonus) > gap) return i;
+    }
+    return -1;
+  }
+
+  function ceil100(x) {
+    return Math.ceil(x / 100) * 100;
+  }
+
+  function buildLowTiers(maxFu) {
+    const fuOptions = FU_OPTIONS.filter((f) => f <= maxFu);
+    const combos = [];
+    for (let han = 1; han <= 4; han++) {
+      fuOptions.forEach((fu) => {
+        const base = fu * Math.pow(2, 2 + han);
+        if (base >= 2000) return;
+        combos.push({ han, fu, base });
+      });
+    }
+    combos.sort((a, b) => a.base - b.base || a.han - b.han);
+
+    const tiers = [];
+    let lastBase = null;
+    combos.forEach((c) => {
+      if (c.base === lastBase) return;
+      lastBase = c.base;
+      tiers.push({
+        name: `${c.han}翻${c.fu}符`,
+        ron: [ceil100(c.base * 4), ceil100(c.base * 6)],
+        tsumoDealerShare: ceil100(c.base * 2),
+        tsumoNonDealerShare: ceil100(c.base * 1),
+        tsumoAll: ceil100(c.base * 2),
+      });
+    });
+    return tiers;
+  }
+
+  function getTiers(maxFu) {
+    return [...buildLowTiers(maxFu), ...HIGH_TIERS];
+  }
+
+  const DEFAULT_MAX_FU = 50;
+
+  const seatLabels = ["A", "B", "C", "D"];
+  const startTotal = 100000;
+
+  const playerRowsEl = document.getElementById("playerRows");
+  const rankCardsEl = document.getElementById("rankCards");
+  const tabState = {};
+  const freeState = {};
+  const fuState = {};
+  let gameMode = "other";
+  const honbaInput = document.getElementById("honbaInput");
+  const kyoutakuInput = document.getElementById("kyoutakuInput");
+  const modeBar = document.getElementById("modeBar");
+  const checkCard = document.getElementById("checkCard");
+  const checkStatus = document.getElementById("checkStatus");
+  const checkSub = document.getElementById("checkSub");
+  const shareStatus = document.getElementById("shareStatus");
+  const shareBtn = document.getElementById("shareBtn");
+
+  seatLabels.forEach((label, i) => {
+    const row = document.createElement("div");
+    row.className = "player-row";
+    row.innerHTML = `
+      <div class="dealer-btn">
+        <input type="radio" name="dealer" id="dealer${i}" value="${i}" ${i === 0 ? "checked" : ""} />
+        <label for="dealer${i}">親</label>
+      </div>
+      <div class="score-cell">
+        <div class="name-line">
+          <input class="seat-name" id="name${i}" value="${label}" maxlength="6" aria-label="プレイヤー名" />
+        </div>
+        <div class="amount-line">
+          <input class="score-input" id="score${i}" type="number" value="25000" step="100" inputmode="numeric" aria-label="点数" />
+          <span class="score-unit">点</span>
+        </div>
+      </div>
+    `;
+    playerRowsEl.appendChild(row);
+  });
+
+  function ronAmount(tier, winnerIsDealer) {
+    return winnerIsDealer ? tier.ron[1] : tier.ron[0];
+  }
+
+  function tsumoPayFrom(tier, winnerIsDealer, opponentIsDealer) {
+    if (winnerIsDealer) return tier.tsumoAll;
+    return opponentIsDealer ? tier.tsumoDealerShare : tier.tsumoNonDealerShare;
+  }
+
+  function findTier(tiersArr, predicate) {
+    return tiersArr.find(predicate) || null;
+  }
+
+  const HAKOSHITA_BONUS = 5000;
+
+  function bustBonus(opponent, rawPayment) {
+    return opponent.score - rawPayment < 0 ? HAKOSHITA_BONUS : 0;
+  }
+
+  function fmt(n) {
+    return n.toLocaleString("ja-JP");
+  }
+
+  function computeOffense(winnerTiers, p, O, others, honbaRon, honbaTsumoEach, kyoutakuBonus) {
+    const gap = O.score - p.score;
+
+    const directTier = findTier(winnerTiers, (t) => {
+      const rawPay = ronAmount(t, p.isDealer) + honbaRon;
+      const pay = rawPay + bustBonus(O, rawPay);
+      return 2 * pay + kyoutakuBonus > gap;
+    });
+    let directPay = null;
+    let directBusted = false;
+    if (directTier) {
+      const rawPay = ronAmount(directTier, p.isDealer) + honbaRon;
+      const bonus = bustBonus(O, rawPay);
+      directPay = rawPay + bonus;
+      directBusted = bonus > 0;
+    }
+
+    const othersResult = others.map((opp) => {
+      const tier = findTier(winnerTiers, (t) => {
+        const rawPay = ronAmount(t, p.isDealer) + honbaRon;
+        const pay = rawPay + bustBonus(opp, rawPay);
+        return pay + kyoutakuBonus > gap;
+      });
+      let pay = null;
+      let busted = false;
+      if (tier) {
+        const rawPay = ronAmount(tier, p.isDealer) + honbaRon;
+        const bonus = bustBonus(opp, rawPay);
+        pay = rawPay + bonus;
+        busted = bonus > 0;
+      }
+      return { opp, tier, pay, busted };
+    });
+
+    const tsumoTier = findTier(winnerTiers, (t) => {
+      const rawO = tsumoPayFrom(t, p.isDealer, O.isDealer) + honbaTsumoEach;
+      const raw1 = tsumoPayFrom(t, p.isDealer, others[0].isDealer) + honbaTsumoEach;
+      const raw2 = tsumoPayFrom(t, p.isDealer, others[1].isDealer) + honbaTsumoEach;
+      const payO = rawO + bustBonus(O, rawO);
+      const pay1 = raw1 + bustBonus(others[0], raw1);
+      const pay2 = raw2 + bustBonus(others[1], raw2);
+      return 2 * payO + pay1 + pay2 + kyoutakuBonus > gap;
+    });
+    let tsumoTotal = null;
+    let tsumoBusted = false;
+    const tsumoPerOpp = new Map();
+    if (tsumoTier) {
+      [O, ...others].forEach((opp) => {
+        const rawPay = tsumoPayFrom(tsumoTier, p.isDealer, opp.isDealer) + honbaTsumoEach;
+        const bonus = bustBonus(opp, rawPay);
+        tsumoPerOpp.set(opp.index, { pay: rawPay + bonus, busted: bonus > 0 });
+      });
+      tsumoTotal = [...tsumoPerOpp.values()].reduce((s, v) => s + v.pay, 0);
+      tsumoBusted = [...tsumoPerOpp.values()].some((v) => v.busted);
+    }
+
+    return {
+      gap,
+      O,
+      others,
+      direct: { tier: directTier, pay: directPay, busted: directBusted },
+      othersResult,
+      tsumo: { tier: tsumoTier, total: tsumoTotal, busted: tsumoBusted, perOpp: tsumoPerOpp },
+    };
+  }
+
+  function computeThresholdOffense(winnerTiers, p, opponents, targetScore, honbaRon, honbaTsumoEach, kyoutakuBonus) {
+    const gap = targetScore - p.score;
+
+    const ronResults = opponents.map((opp) => {
+      const tier = findTier(winnerTiers, (t) => {
+        const rawPay = ronAmount(t, p.isDealer) + honbaRon;
+        const pay = rawPay + bustBonus(opp, rawPay);
+        return pay + kyoutakuBonus > gap;
+      });
+      let pay = null;
+      let busted = false;
+      if (tier) {
+        const rawPay = ronAmount(tier, p.isDealer) + honbaRon;
+        const bonus = bustBonus(opp, rawPay);
+        pay = rawPay + bonus;
+        busted = bonus > 0;
+      }
+      return { opp, tier, pay, busted };
+    });
+
+    const tsumoTier = findTier(winnerTiers, (t) => {
+      const total = opponents.reduce((sum, opp) => {
+        const rawPay = tsumoPayFrom(t, p.isDealer, opp.isDealer) + honbaTsumoEach;
+        return sum + rawPay + bustBonus(opp, rawPay);
+      }, 0);
+      return total + kyoutakuBonus > gap;
+    });
+    let tsumoTotal = null;
+    let tsumoBusted = false;
+    if (tsumoTier) {
+      let total = 0;
+      let busted = false;
+      opponents.forEach((opp) => {
+        const rawPay = tsumoPayFrom(tsumoTier, p.isDealer, opp.isDealer) + honbaTsumoEach;
+        const bonus = bustBonus(opp, rawPay);
+        total += rawPay + bonus;
+        if (bonus > 0) busted = true;
+      });
+      tsumoTotal = total;
+      tsumoBusted = busted;
+    }
+
+    return { gap, ronResults, tsumo: { tier: tsumoTier, total: tsumoTotal, busted: tsumoBusted } };
+  }
+
+  function getPlayers() {
+    return seatLabels.map((_, i) => ({
+      index: i,
+      name: document.getElementById(`name${i}`).value.trim() || seatLabels[i],
+      score: Number(document.getElementById(`score${i}`).value) || 0,
+      isDealer: document.getElementById(`dealer${i}`).checked,
+    }));
+  }
+
+  function render() {
+    const players = getPlayers();
+    const tiersByIndex = {};
+    players.forEach((p) => {
+      tiersByIndex[p.index] = getTiers(fuState[p.index] || DEFAULT_MAX_FU);
+    });
+    const honba = Math.max(0, Number(honbaInput.value) || 0);
+    const kyoutaku = Math.max(0, Number(kyoutakuInput.value) || 0);
+    const honbaRon = honba * 300;
+    const honbaTsumoEach = honba * 100;
+    const kyoutakuBonus = kyoutaku * 1000;
+
+    const sorted = [...players].sort((a, b) => b.score - a.score);
+
+    const total = players.reduce((s, p) => s + p.score, 0) + kyoutaku * 1000;
+    const diff = total - startTotal;
+    checkCard.classList.toggle("ok", diff === 0);
+    checkCard.classList.toggle("ng", diff !== 0);
+    checkStatus.textContent = diff === 0 ? "OK 一致" : `${diff > 0 ? "+" : ""}${fmt(diff)}点`;
+    checkSub.textContent = `開始合計 ${fmt(startTotal)}点 / 現在 ${fmt(total)}点`;
+
+    rankCardsEl.innerHTML = "";
+
+    const FLOAT_LINE = 30000;
+
+    const offenseLevels = sorted.map((p, idx) => {
+      const levels = [];
+      for (let n = 1; n <= idx; n++) {
+        const O = sorted[idx - n];
+        const others = sorted.filter((x) => x !== p && x !== O);
+        levels.push(
+          computeOffense(tiersByIndex[p.index], p, O, others, honbaRon, honbaTsumoEach, kyoutakuBonus)
+        );
+      }
+      return levels;
+    });
+
+    const floatOffense = sorted.map((p) => {
+      if (p.score >= FLOAT_LINE) return null;
+      const opponents = sorted.filter((x) => x !== p);
+      return computeThresholdOffense(
+        tiersByIndex[p.index],
+        p,
+        opponents,
+        FLOAT_LINE,
+        honbaRon,
+        honbaTsumoEach,
+        kyoutakuBonus
+      );
+    });
+
+    sorted.forEach((p, idx) => {
+      const rank = idx + 1;
+      const card = document.createElement("div");
+      card.className = "rank-card" + (rank === 1 ? " top" : "");
+
+      const head = document.createElement("div");
+      head.className = "rank-head";
+      head.innerHTML = `
+        <span class="rank-medal">${rank}位</span>
+        <span class="rank-name">${escapeHtml(p.name)}${p.isDealer ? "(親)" : ""}</span>
+        <span class="rank-score">${fmt(p.score)}点</span>
+      `;
+      card.appendChild(head);
+
+      const fuRow = document.createElement("div");
+      fuRow.className = "fu-setting";
+      const fuValue = fuState[p.index] || DEFAULT_MAX_FU;
+      fuRow.innerHTML = `
+        <button class="step-btn" type="button" data-fu-index="${p.index}" data-fu-delta="-10">−</button>
+        <span class="fu-value">${fuValue}符</span>
+        <button class="step-btn" type="button" data-fu-index="${p.index}" data-fu-delta="10">＋</button>
+      `;
+      card.appendChild(fuRow);
+
+      if (rank === 1) {
+        const second = sorted[1];
+        const margin = document.createElement("div");
+        margin.className = "rank-margin";
+        margin.textContent = second
+          ? `2位(${second.name})との差 +${fmt(p.score - second.score)}点`
+          : "首位";
+        card.appendChild(margin);
+      }
+
+      if (gameMode === "other") {
+        const content = document.createElement("div");
+
+        if (rank === 1) {
+          const leaderTabs = [
+            { id: "gameEnd", label: "ゲーム終了条件" },
+            { id: "nextTurn", label: "次局の条件作り" },
+          ];
+          if (!leaderTabs.some((t) => t.id === tabState[p.index])) {
+            tabState[p.index] = leaderTabs[0].id;
+          }
+          const currentLeader = tabState[p.index];
+
+          const tabBar = document.createElement("div");
+          tabBar.className = "tab-bar";
+          leaderTabs.forEach((t) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "tab-btn" + (t.id === currentLeader ? " active" : "");
+            btn.textContent = t.label;
+            btn.addEventListener("click", () => {
+              tabState[p.index] = t.id;
+              render();
+            });
+            tabBar.appendChild(btn);
+          });
+          content.appendChild(tabBar);
+
+          const opponents = sorted.slice(1);
+
+          if (currentLeader === "nextTurn") {
+            opponents.forEach((O) => {
+              const gap = p.score - O.score;
+              const curIdx = currentLadderIndex(gap, O, tiersByIndex[O.index], honbaRon, kyoutakuBonus);
+              if (curIdx === -1 || curIdx === LADDER.length - 1) return;
+              const targetLevel = LADDER[curIdx + 1];
+
+              const oppTitle = document.createElement("div");
+              oppTitle.className = "defense-heading";
+              oppTitle.textContent = `${O.name}に${targetLevel.name}条件を突きつけるには(現在:${LADDER[curIdx].name}で届く)`;
+              content.appendChild(oppTitle);
+
+              const targetSwing = levelSwing(targetLevel, O, tiersByIndex[O.index], honbaRon, kyoutakuBonus);
+              const virtualO = { ...O, score: O.score + targetSwing };
+              const rest = opponents.filter((x) => x !== O);
+              const off = computeOffense(
+                tiersByIndex[p.index],
+                p,
+                virtualO,
+                rest,
+                honbaRon,
+                honbaTsumoEach,
+                kyoutakuBonus
+              );
+
+              const oppTable = document.createElement("div");
+              oppTable.className = "cond-table";
+              oppTable.appendChild(
+                condRow(`${O.name}に直撃ロン`, off.direct.tier, off.direct.pay, off.direct.busted)
+              );
+              off.othersResult.forEach((r) => {
+                oppTable.appendChild(condRow(`${r.opp.name}からロン`, r.tier, r.pay, r.busted));
+              });
+              oppTable.appendChild(
+                condRow("自分でツモ", off.tsumo.tier, off.tsumo.total, off.tsumo.busted)
+              );
+              content.appendChild(oppTable);
+            });
+          } else {
+            opponents.forEach((O) => {
+              const oppTitle = document.createElement("div");
+              oppTitle.className = "defense-heading";
+              oppTitle.textContent = `${O.name}を飛ばして終了させるには`;
+              content.appendChild(oppTitle);
+
+              const directTier = findTier(tiersByIndex[p.index], (t) => {
+                const pay = ronAmount(t, p.isDealer) + honbaRon;
+                return pay > O.score;
+              });
+              let directPay = null;
+              if (directTier) directPay = ronAmount(directTier, p.isDealer) + honbaRon;
+
+              const tsumoTier = findTier(tiersByIndex[p.index], (t) => {
+                const pay = tsumoPayFrom(t, p.isDealer, O.isDealer) + honbaTsumoEach;
+                return pay > O.score;
+              });
+              let tsumoPay = null;
+              if (tsumoTier) tsumoPay = tsumoPayFrom(tsumoTier, p.isDealer, O.isDealer) + honbaTsumoEach;
+
+              const oppTable = document.createElement("div");
+              oppTable.className = "cond-table";
+              oppTable.appendChild(condRow(`${O.name}へ直撃ロンで飛ばす`, directTier, directPay, false));
+              oppTable.appendChild(
+                condRow(`自分のツモで${O.name}を飛ばす`, tsumoTier, tsumoPay, false)
+              );
+              content.appendChild(oppTable);
+            });
+          }
+        } else {
+          const otherTabs = [
+            { id: "toRank1", label: "1位まで" },
+            { id: "nextTurn", label: "次局までの条件作り" },
+          ];
+          if (!otherTabs.some((t) => t.id === tabState[p.index])) {
+            tabState[p.index] = otherTabs[0].id;
+          }
+          const currentOther = tabState[p.index];
+
+          const tabBar = document.createElement("div");
+          tabBar.className = "tab-bar";
+          otherTabs.forEach((t) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "tab-btn" + (t.id === currentOther ? " active" : "");
+            btn.textContent = t.label;
+            btn.addEventListener("click", () => {
+              tabState[p.index] = t.id;
+              render();
+            });
+            tabBar.appendChild(btn);
+          });
+          content.appendChild(tabBar);
+
+          const off = offenseLevels[idx][idx - 1];
+          const O = off.O;
+
+          if (currentOther === "toRank1") {
+            const gapEl = document.createElement("div");
+            gapEl.className = "rank-gap";
+            gapEl.innerHTML = `1位(${escapeHtml(O.name)})との差 <strong>${fmt(off.gap)}点</strong>`;
+            content.appendChild(gapEl);
+
+            const condTable = document.createElement("div");
+            condTable.className = "cond-table";
+            condTable.appendChild(
+              condRow(`${O.name}に直撃ロン`, off.direct.tier, off.direct.pay, off.direct.busted)
+            );
+            off.othersResult.forEach((r) => {
+              condTable.appendChild(condRow(`${r.opp.name}からロン`, r.tier, r.pay, r.busted));
+            });
+            condTable.appendChild(
+              condRow("自分でツモ", off.tsumo.tier, off.tsumo.total, off.tsumo.busted)
+            );
+            content.appendChild(condTable);
+          } else {
+            const gapEl = document.createElement("div");
+            gapEl.className = "rank-gap";
+            gapEl.innerHTML = `1位(${escapeHtml(O.name)})との差 <strong>${fmt(off.gap)}点</strong>`;
+            content.appendChild(gapEl);
+
+            const curIdx = currentLadderIndex(off.gap, p, tiersByIndex[p.index], honbaRon, kyoutakuBonus);
+
+            if (curIdx === 0) {
+              content.appendChild(
+                infoRow("現状", `すでに${LADDER[0].name}で1位に届きます`)
+              );
+            } else {
+              const targetLevel = curIdx === -1 ? LADDER[LADDER.length - 1] : LADDER[curIdx - 1];
+
+              const goalTitle = document.createElement("div");
+              goalTitle.className = "defense-heading";
+              goalTitle.textContent =
+                curIdx === -1
+                  ? `まず${targetLevel.name}条件を得るには(現在は役満でも届かない)`
+                  : `${targetLevel.name}条件を得るには(現在:${LADDER[curIdx].name}が必要)`;
+              content.appendChild(goalTitle);
+
+              if (targetLevel.kind === "noten") {
+                content.appendChild(
+                  infoRow("目標", "自分がテンパイを取れば、流局時に1位に届きます")
+                );
+              } else {
+                const opponents = sorted.filter((x) => x !== p);
+                const targetSwing = levelSwing(targetLevel, p, tiersByIndex[p.index], honbaRon, kyoutakuBonus);
+                const mOff = computeThresholdOffense(
+                  tiersByIndex[p.index],
+                  p,
+                  opponents,
+                  p.score + Math.max(0, off.gap - targetSwing),
+                  honbaRon,
+                  honbaTsumoEach,
+                  kyoutakuBonus
+                );
+                const mTable = document.createElement("div");
+                mTable.className = "cond-table";
+                mOff.ronResults.forEach((r) => {
+                  mTable.appendChild(condRow(`${r.opp.name}からロン`, r.tier, r.pay, r.busted));
+                });
+                mTable.appendChild(
+                  condRow("自分でツモ", mOff.tsumo.tier, mOff.tsumo.total, mOff.tsumo.busted)
+                );
+                content.appendChild(mTable);
+              }
+            }
+          }
+        }
+
+        card.appendChild(content);
+        rankCardsEl.appendChild(card);
+        return;
+      }
+
+      const tabs = [];
+      for (let n = 1; n <= idx; n++) {
+        const targetRank = idx - n + 1;
+        tabs.push({ id: `up${n}`, label: `${targetRank}位まで` });
+      }
+      tabs.push({ id: "defense", label: "守り" });
+      if (p.score < FLOAT_LINE) tabs.push({ id: "float", label: "浮きまで" });
+      tabs.push({ id: "free", label: "自由" });
+
+      if (!tabs.some((t) => t.id === tabState[p.index])) {
+        tabState[p.index] = tabs[0].id;
+      }
+      const current = tabState[p.index];
+
+      const tabBar = document.createElement("div");
+      tabBar.className = "tab-bar";
+      tabs.forEach((t) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "tab-btn" + (t.id === current ? " active" : "");
+        btn.textContent = t.label;
+        btn.addEventListener("click", () => {
+          tabState[p.index] = t.id;
+          render();
+        });
+        tabBar.appendChild(btn);
+      });
+      card.appendChild(tabBar);
+
+      const content = document.createElement("div");
+
+      if (current.startsWith("up")) {
+        const n = Number(current.slice(2));
+        const off = offenseLevels[idx][n - 1];
+        const targetRank = idx - n + 1;
+
+        const gapEl = document.createElement("div");
+        gapEl.className = "rank-gap";
+        gapEl.innerHTML = `${targetRank}位(${escapeHtml(off.O.name)})との差 <strong>${fmt(off.gap)}点</strong>`;
+        content.appendChild(gapEl);
+
+        const condTable = document.createElement("div");
+        condTable.className = "cond-table";
+        condTable.appendChild(
+          condRow(`${off.O.name}に直撃ロン`, off.direct.tier, off.direct.pay, off.direct.busted)
+        );
+        off.othersResult.forEach((r) => {
+          condTable.appendChild(condRow(`${r.opp.name}からロン`, r.tier, r.pay, r.busted));
+        });
+        condTable.appendChild(
+          condRow("自分でツモ", off.tsumo.tier, off.tsumo.total, off.tsumo.busted)
+        );
+        content.appendChild(condTable);
+      } else if (current === "defense") {
+        if (idx < sorted.length - 1) {
+          const overtakenTitle = document.createElement("div");
+          overtakenTitle.className = "defense-heading";
+          overtakenTitle.textContent = "逆転される条件";
+          content.appendChild(overtakenTitle);
+
+          const overtakenTable = document.createElement("div");
+          overtakenTable.className = "cond-table";
+
+          const belowPlayers = sorted.slice(idx + 1);
+          belowPlayers.forEach((R, i) => {
+            const idxR = idx + 1 + i;
+            const n = idxR - idx;
+            const defOff = offenseLevels[idxR][n - 1];
+
+            overtakenTable.appendChild(
+              condRow(
+                `${R.name}へ直撃放銃`,
+                defOff.direct.tier,
+                defOff.direct.pay,
+                defOff.direct.busted,
+                "役満でも安全"
+              )
+            );
+            const contrib = defOff.tsumo.perOpp.get(p.index);
+            overtakenTable.appendChild(
+              condRow(
+                `${R.name}のツモへの支払い`,
+                defOff.tsumo.tier,
+                contrib ? contrib.pay : null,
+                contrib ? contrib.busted : false,
+                "役満でも安全"
+              )
+            );
+          });
+
+          const Q = belowPlayers[0];
+          const qOff = offenseLevels[idx + 1][0];
+
+          const notenRow = notenRiskRow(Q.name, qOff.gap);
+          if (notenRow) overtakenTable.appendChild(notenRow);
+
+          content.appendChild(overtakenTable);
+        }
+
+        const allOpponents = sorted.filter((x) => x !== p);
+
+        const flyTitle = document.createElement("div");
+        flyTitle.className = "defense-heading";
+        flyTitle.textContent = "飛ぶ条件";
+        content.appendChild(flyTitle);
+        content.appendChild(
+          buildOpponentThresholdTable(p, allOpponents, p.score, honbaRon, honbaTsumoEach, tiersByIndex)
+        );
+
+        if (p.score >= FLOAT_LINE) {
+          const sinkTitle = document.createElement("div");
+          sinkTitle.className = "defense-heading";
+          sinkTitle.textContent = "沈む条件";
+          content.appendChild(sinkTitle);
+          content.appendChild(
+            buildOpponentThresholdTable(
+              p,
+              allOpponents,
+              p.score - FLOAT_LINE,
+              honbaRon,
+              honbaTsumoEach,
+              tiersByIndex
+            )
+          );
+        }
+      } else if (current === "float") {
+        const off = floatOffense[idx];
+
+        const gapEl = document.createElement("div");
+        gapEl.className = "rank-gap";
+        gapEl.innerHTML = `${fmt(FLOAT_LINE)}点まで <strong>${fmt(off.gap)}点</strong>`;
+        content.appendChild(gapEl);
+
+        const condTable = document.createElement("div");
+        condTable.className = "cond-table";
+        off.ronResults.forEach((r) => {
+          condTable.appendChild(condRow(`${r.opp.name}からロン`, r.tier, r.pay, r.busted));
+        });
+        condTable.appendChild(
+          condRow("自分でツモ", off.tsumo.tier, off.tsumo.total, off.tsumo.busted)
+        );
+        content.appendChild(condTable);
+      } else if (current === "free") {
+        const opponents = sorted.filter((x) => x !== p);
+        const state =
+          freeState[p.index] || (freeState[p.index] = { targetId: "self", score: FLOAT_LINE });
+        const validIds = ["self", ...opponents.map((o) => String(o.index))];
+        if (!validIds.includes(state.targetId)) state.targetId = "self";
+
+        const form = document.createElement("div");
+        form.className = "free-form";
+
+        const select = document.createElement("select");
+        select.className = "free-select";
+        const selfOpt = document.createElement("option");
+        selfOpt.value = "self";
+        selfOpt.textContent = "自分";
+        select.appendChild(selfOpt);
+        opponents.forEach((o) => {
+          const opt = document.createElement("option");
+          opt.value = String(o.index);
+          opt.textContent = o.name;
+          select.appendChild(opt);
+        });
+        select.value = state.targetId;
+
+        const scoreInput = document.createElement("input");
+        scoreInput.type = "number";
+        scoreInput.className = "free-score-input";
+        scoreInput.step = "100";
+        scoreInput.inputMode = "numeric";
+        scoreInput.value = state.score;
+        scoreInput.setAttribute("aria-label", "目標点数");
+
+        const unit = document.createElement("span");
+        unit.className = "free-unit";
+        unit.textContent = "点まで";
+
+        form.appendChild(select);
+        form.appendChild(scoreInput);
+        form.appendChild(unit);
+        content.appendChild(form);
+
+        const resultsEl = document.createElement("div");
+        content.appendChild(resultsEl);
+
+        const recompute = () => {
+          resultsEl.innerHTML = "";
+          let off;
+          let gapLabel;
+
+          if (state.targetId === "self") {
+            off = computeThresholdOffense(
+              tiersByIndex[p.index],
+              p,
+              opponents,
+              state.score,
+              honbaRon,
+              honbaTsumoEach,
+              kyoutakuBonus
+            );
+            gapLabel = `${fmt(state.score)}点まで`;
+          } else {
+            const realOpp = opponents.find((o) => String(o.index) === state.targetId);
+            const virtualO = { ...realOpp, score: state.score };
+            const rest = opponents.filter((o) => o !== realOpp);
+            off = computeOffense(
+              tiersByIndex[p.index],
+              p,
+              virtualO,
+              rest,
+              honbaRon,
+              honbaTsumoEach,
+              kyoutakuBonus
+            );
+            gapLabel = `${escapeHtml(realOpp.name)}(${fmt(state.score)}点)との差`;
+          }
+
+          const gapEl = document.createElement("div");
+          gapEl.className = "rank-gap";
+          gapEl.innerHTML = `${gapLabel} <strong>${fmt(off.gap)}点</strong>`;
+          resultsEl.appendChild(gapEl);
+
+          const condTable = document.createElement("div");
+          condTable.className = "cond-table";
+          if (state.targetId === "self") {
+            off.ronResults.forEach((r) => {
+              condTable.appendChild(condRow(`${r.opp.name}からロン`, r.tier, r.pay, r.busted));
+            });
+          } else {
+            condTable.appendChild(
+              condRow(`${off.O.name}に直撃ロン`, off.direct.tier, off.direct.pay, off.direct.busted)
+            );
+            off.othersResult.forEach((r) => {
+              condTable.appendChild(condRow(`${r.opp.name}からロン`, r.tier, r.pay, r.busted));
+            });
+          }
+          condTable.appendChild(
+            condRow("自分でツモ", off.tsumo.tier, off.tsumo.total, off.tsumo.busted)
+          );
+          resultsEl.appendChild(condTable);
+        };
+
+        select.addEventListener("change", (e) => {
+          e.stopPropagation();
+          state.targetId = select.value;
+          recompute();
+        });
+        scoreInput.addEventListener("input", (e) => {
+          e.stopPropagation();
+          state.score = Number(scoreInput.value) || 0;
+          recompute();
+        });
+
+        recompute();
+      }
+
+      card.appendChild(content);
+      rankCardsEl.appendChild(card);
+    });
+  }
+
+  function condRow(label, tier, points, busted, emptyText = "役満でも不足") {
+    const row = document.createElement("div");
+    row.className = "cond-row";
+    if (!tier) {
+      row.innerHTML = `<span class="cond-label">${label}</span><span class="cond-value">${emptyText}</span>`;
+      return row;
+    }
+    const badge = busted ? `<span class="badge-hako">箱下+${fmt(HAKOSHITA_BONUS)}</span>` : "";
+    row.innerHTML = `<span class="cond-label">${label}</span><span class="cond-value">${tier.name}以上 <span class="pts">(${fmt(points)}点)</span>${badge}</span>`;
+    return row;
+  }
+
+  function infoRow(label, valueText) {
+    const row = document.createElement("div");
+    row.className = "cond-row";
+    row.innerHTML = `<span class="cond-label">${label}</span><span class="cond-value">${valueText}</span>`;
+    return row;
+  }
+
+  function buildOpponentThresholdTable(p, opponents, threshold, honbaRon, honbaTsumoEach, tiersByIndex) {
+    const table = document.createElement("div");
+    table.className = "cond-table";
+    opponents.forEach((O) => {
+      const winnerTiers = tiersByIndex[O.index];
+
+      const directTier = findTier(winnerTiers, (t) => {
+        const pay = ronAmount(t, O.isDealer) + honbaRon;
+        return pay > threshold;
+      });
+      const directPay = directTier ? ronAmount(directTier, O.isDealer) + honbaRon : null;
+      table.appendChild(condRow(`${O.name}へ直撃放銃`, directTier, directPay, false, "役満でも安全"));
+
+      const tsumoTier = findTier(winnerTiers, (t) => {
+        const pay = tsumoPayFrom(t, O.isDealer, p.isDealer) + honbaTsumoEach;
+        return pay > threshold;
+      });
+      const hanemanValue = HIGH_TIERS[1].ron[O.isDealer ? 1 : 0];
+      if (tsumoTier && tsumoTier.ron[O.isDealer ? 1 : 0] <= hanemanValue) {
+        const tsumoPay = tsumoPayFrom(tsumoTier, O.isDealer, p.isDealer) + honbaTsumoEach;
+        table.appendChild(condRow(`${O.name}のツモへの支払い`, tsumoTier, tsumoPay, false, "役満でも安全"));
+      }
+    });
+    return table;
+  }
+
+  function notenRiskRow(qName, gap) {
+    let label;
+    let rangeText;
+    if (gap < 3000) {
+      label = `${qName}テンパイかつ自分ノーテン`;
+      rangeText = "3,000〜4,000";
+    } else if (gap < 4000) {
+      label = `${qName}の1人テンパイまたは自分の1人ノーテン`;
+      rangeText = fmt(4000);
+    } else {
+      return null;
+    }
+    const row = document.createElement("div");
+    row.className = "cond-row";
+    row.innerHTML = `<span class="cond-label">${label}</span><span class="cond-value"><span class="pts">(${rangeText}点動く)</span> <span class="badge-hako">❌ 逆転される</span></span>`;
+    return row;
+  }
+
+  function escapeHtml(str) {
+    const div = document.createElement("div");
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  document.addEventListener("input", () => {
+    render();
+    scheduleShare();
+  });
+  document.addEventListener("click", (e) => {
+    const honbaBtn = e.target.closest("[data-honba]");
+    if (honbaBtn) {
+      honbaInput.value = Math.max(0, Number(honbaInput.value) + Number(honbaBtn.dataset.honba));
+      render();
+      scheduleShare();
+      return;
+    }
+    const kyoutakuBtn = e.target.closest("[data-kyoutaku]");
+    if (kyoutakuBtn) {
+      kyoutakuInput.value = Math.max(0, Number(kyoutakuInput.value) + Number(kyoutakuBtn.dataset.kyoutaku));
+      render();
+      scheduleShare();
+      return;
+    }
+    const fuBtn = e.target.closest("[data-fu-index]");
+    if (fuBtn) {
+      const i = Number(fuBtn.dataset.fuIndex);
+      const current = fuState[i] || DEFAULT_MAX_FU;
+      fuState[i] = Math.max(20, current + Number(fuBtn.dataset.fuDelta));
+      render();
+      return;
+    }
+    const modeBtn = e.target.closest("[data-mode]");
+    if (modeBtn) {
+      gameMode = modeBtn.dataset.mode;
+      modeBar.querySelectorAll(".mode-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.mode === gameMode);
+      });
+      render();
+      return;
+    }
+  });
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyBqoomcfPvF96KDtahfvRXMPrKKEUin74w",
+    authDomain: "ma-jyan-e58ff.firebaseapp.com",
+    databaseURL: "https://ma-jyan-e58ff-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "ma-jyan-e58ff",
+    storageBucket: "ma-jyan-e58ff.firebasestorage.app",
+    messagingSenderId: "1063058095147",
+    appId: "1:1063058095147:web:071974ae3f4c4287bebe6e",
+  };
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+
+  function makeRoomId() {
+    return Math.random().toString(36).slice(2, 8).toUpperCase();
+  }
+
+  const urlParams = new URLSearchParams(location.search);
+  let roomId = urlParams.get("room");
+  if (!roomId) {
+    roomId = makeRoomId();
+    urlParams.set("room", roomId);
+    history.replaceState(null, "", `${location.pathname}?${urlParams.toString()}`);
+  }
+  const roomRef = db.ref(`rooms/${roomId}`);
+
+  let applyingRemote = false;
+  let shareTimer = null;
+
+  function collectSharedState() {
+    return {
+      players: seatLabels.map((_, i) => ({
+        name: document.getElementById(`name${i}`).value,
+        score: Number(document.getElementById(`score${i}`).value) || 0,
+      })),
+      dealerIndex: Number(document.querySelector('input[name="dealer"]:checked').value),
+      honba: Number(honbaInput.value) || 0,
+      kyoutaku: Number(kyoutakuInput.value) || 0,
+    };
+  }
+
+  function scheduleShare() {
+    if (applyingRemote) return;
+    clearTimeout(shareTimer);
+    shareTimer = setTimeout(() => {
+      roomRef.set(collectSharedState());
+    }, 300);
+  }
+
+  function applySharedState(state) {
+    if (!state) return;
+    applyingRemote = true;
+    (state.players || []).forEach((pl, i) => {
+      const nameEl = document.getElementById(`name${i}`);
+      const scoreEl = document.getElementById(`score${i}`);
+      if (nameEl && document.activeElement !== nameEl && pl.name !== undefined) {
+        nameEl.value = pl.name;
+      }
+      if (scoreEl && document.activeElement !== scoreEl && pl.score !== undefined) {
+        scoreEl.value = pl.score;
+      }
+    });
+    if (state.dealerIndex !== undefined) {
+      const dealerEl = document.getElementById(`dealer${state.dealerIndex}`);
+      if (dealerEl) dealerEl.checked = true;
+    }
+    if (state.honba !== undefined && document.activeElement !== honbaInput) {
+      honbaInput.value = state.honba;
+    }
+    if (state.kyoutaku !== undefined && document.activeElement !== kyoutakuInput) {
+      kyoutakuInput.value = state.kyoutaku;
+    }
+    applyingRemote = false;
+    render();
+  }
+
+  roomRef.on("value", (snap) => {
+    const val = snap.val();
+    if (val) {
+      applySharedState(val);
+      shareStatus.textContent = `部屋: ${roomId}(同期中)`;
+    } else {
+      shareStatus.textContent = `部屋: ${roomId}(新規)`;
+      scheduleShare();
+    }
+  });
+
+  shareBtn.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(location.href);
+      shareBtn.textContent = "コピーしました";
+    } catch (e) {
+      shareBtn.textContent = location.href;
+    }
+    setTimeout(() => {
+      shareBtn.textContent = "リンクをコピー";
+    }, 1500);
+  });
+
+  render();
+</script>
+</body>
+</html>
