@@ -1342,43 +1342,66 @@
         if (idx < sorted.length - 1) {
           const overtakenTitle = document.createElement("div");
           overtakenTitle.className = "defense-heading";
-          overtakenTitle.textContent = "逆転される条件";
+          overtakenTitle.textContent = `${rank + 1}位に落ちない条件`;
           content.appendChild(overtakenTitle);
 
           const overtakenTable = document.createElement("div");
           overtakenTable.className = "cond-table";
 
-          const belowPlayers = sorted.slice(idx + 1);
-          belowPlayers.forEach((R, i) => {
-            const idxR = idx + 1 + i;
-            const n = idxR - idx;
-            const defOff = offenseLevels[idxR][n - 1];
+          const Q = sorted[idx + 1];
+          const gap = Q.score - p.score;
+          const stayOpponents = sorted.filter((x) => x !== p);
 
+          stayOpponents.forEach((O) => {
+            if (O === Q) {
+              const defOff = offenseLevels[idx + 1][0];
+              overtakenTable.appendChild(
+                condRow(
+                  `${O.name}へ直撃放銃`,
+                  defOff.direct.tier,
+                  defOff.direct.pay,
+                  defOff.direct.busted,
+                  "四倍役満でも安全"
+                )
+              );
+              const contrib = defOff.tsumo.perOpp.get(p.index);
+              overtakenTable.appendChild(
+                condRow(
+                  `${O.name}のツモへの支払い`,
+                  defOff.tsumo.tier,
+                  contrib ? contrib.pay : null,
+                  contrib ? contrib.busted : false,
+                  "四倍役満でも安全"
+                )
+              );
+              return;
+            }
+
+            const winnerTiers = tiersByIndex[O.index];
+
+            const directTier = findTier(winnerTiers, (t) => {
+              const pay = ronAmount(t, O.isDealer) + honbaRon;
+              return pay > gap;
+            });
+            const directPay = directTier ? ronAmount(directTier, O.isDealer) + honbaRon : null;
             overtakenTable.appendChild(
-              condRow(
-                `${R.name}へ直撃放銃`,
-                defOff.direct.tier,
-                defOff.direct.pay,
-                defOff.direct.busted,
-                "四倍役満でも安全"
-              )
+              condRow(`${O.name}へ直撃放銃`, directTier, directPay, false, "四倍役満でも安全")
             );
-            const contrib = defOff.tsumo.perOpp.get(p.index);
+
+            const tsumoTier = findTier(winnerTiers, (t) => {
+              const payFromP = tsumoPayFrom(t, O.isDealer, p.isDealer) + honbaTsumoEach;
+              const payFromQ = tsumoPayFrom(t, O.isDealer, Q.isDealer) + honbaTsumoEach;
+              return payFromP > gap + payFromQ;
+            });
+            const tsumoPay = tsumoTier
+              ? tsumoPayFrom(tsumoTier, O.isDealer, p.isDealer) + honbaTsumoEach
+              : null;
             overtakenTable.appendChild(
-              condRow(
-                `${R.name}のツモへの支払い`,
-                defOff.tsumo.tier,
-                contrib ? contrib.pay : null,
-                contrib ? contrib.busted : false,
-                "四倍役満でも安全"
-              )
+              condRow(`${O.name}のツモへの支払い`, tsumoTier, tsumoPay, false, "四倍役満でも安全")
             );
           });
 
-          const Q = belowPlayers[0];
-          const qOff = offenseLevels[idx + 1][0];
-
-          const notenRow = notenRiskRow(Q.name, qOff.gap);
+          const notenRow = notenRiskRow(Q.name, gap);
           if (notenRow) overtakenTable.appendChild(notenRow);
 
           content.appendChild(overtakenTable);
