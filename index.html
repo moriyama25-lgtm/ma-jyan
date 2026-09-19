@@ -625,6 +625,63 @@
   .share-btn:active {
     transform: translateY(1px);
   }
+
+  .sheet-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+    margin-top: 0.7rem;
+  }
+
+  .sheet-btn {
+    flex: 0 0 auto;
+    padding: 0.55rem 1rem;
+    border-radius: 10px;
+    border: 1px solid var(--gold);
+    background: var(--gold);
+    color: #14110c;
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  .sheet-btn:active {
+    transform: translateY(1px);
+  }
+
+  .sheet-btn:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+
+  .sheet-link {
+    flex: 0 0 auto;
+    padding: 0.55rem 1rem;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .sheet-link:active {
+    transform: translateY(1px);
+  }
+
+  .sheet-status {
+    flex: 1 1 10rem;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    color: var(--ink-soft);
+  }
+
+  .sheet-status.ok { color: var(--green); }
+  .sheet-status.ng { color: var(--red); }
 </style>
 </head>
 <body>
@@ -675,6 +732,11 @@
           <span class="sub" id="checkSub">開始合計 100,000点</span>
         </div>
       </div>
+      <div class="sheet-bar">
+        <button class="sheet-btn" id="sheetBtn" type="button">成績表に送信</button>
+        <a class="sheet-link" href="https://docs.google.com/spreadsheets/d/1yySsopDVXWj88aFVEINum0DemgHqA-zEyg0bY4UnU3k/edit?usp=drivesdk" target="_blank" rel="noopener">成績管理表を開く</a>
+        <span class="sheet-status" id="sheetStatus">終局後に押すと、成績管理表の入力シートに氏名と素点が入ります。</span>
+      </div>
     </section>
 
     <section>
@@ -682,6 +744,8 @@
       <div class="rank-cards" id="rankCards"></div>
     </section>
   </main>
+
+  <datalist id="memberList"></datalist>
 
   <footer class="note">
     ※1〜4翻の点数は各カードの「n符まで」の設定(自分の手の符の上限)に応じて計算しています。符を上げるほど少ない翻数で届く場合があります。<br>
@@ -795,6 +859,17 @@
   const seatLabels = ["A", "B", "C", "D"];
   const startTotal = 100000;
 
+  // 麻雀成績管理表「入力シート」への転記先。
+  // Apps Script をウェブアプリとしてデプロイして得た /exec で終わる URL を貼る。
+  const SHEET_ENDPOINT = "";
+  // apps-script/webInput.gs の WEB_INPUT_TOKEN と同じ文字列にする。
+  const SHEET_TOKEN = "mj-8f3a2c71";
+  // メンバーシートの名簿(氏名欄のプルダウンと同じ並び)。
+  const MEMBERS = [
+    "安部", "今村", "横井", "杉田", "小川", "森山", "竹内", "田中",
+    "工藤", "飛山", "土居", "梅原", "森本", "森村", "鈴木", "髙田",
+  ];
+
   const playerRowsEl = document.getElementById("playerRows");
   const rankCardsEl = document.getElementById("rankCards");
   const tabState = {};
@@ -809,6 +884,15 @@
   const checkSub = document.getElementById("checkSub");
   const shareStatus = document.getElementById("shareStatus");
   const shareBtn = document.getElementById("shareBtn");
+  const sheetBtn = document.getElementById("sheetBtn");
+  const sheetStatus = document.getElementById("sheetStatus");
+  const memberList = document.getElementById("memberList");
+
+  MEMBERS.forEach((name) => {
+    const opt = document.createElement("option");
+    opt.value = name;
+    memberList.appendChild(opt);
+  });
 
   seatLabels.forEach((label, i) => {
     const row = document.createElement("div");
@@ -820,7 +904,7 @@
       </div>
       <div class="score-cell">
         <div class="name-line">
-          <input class="seat-name" id="name${i}" value="${label}" maxlength="6" aria-label="プレイヤー名" />
+          <input class="seat-name" id="name${i}" value="${label}" maxlength="6" list="memberList" autocomplete="off" aria-label="プレイヤー名" />
         </div>
         <div class="amount-line">
           <input class="score-input" id="score${i}" type="number" value="25000" step="100" inputmode="numeric" aria-label="点数" />
@@ -1762,6 +1846,57 @@
       scheduleShare();
     }
   });
+
+  function setSheetStatus(text, state) {
+    sheetStatus.textContent = text;
+    sheetStatus.classList.toggle("ok", state === "ok");
+    sheetStatus.classList.toggle("ng", state === "ng");
+  }
+
+  async function sendToSheet() {
+    if (!SHEET_ENDPOINT) {
+      setSheetStatus("送信先が未設定です。index.html の SHEET_ENDPOINT にウェブアプリのURLを入れてください。", "ng");
+      return;
+    }
+
+    const players = getPlayers();
+    const total = players.reduce((s, p) => s + p.score, 0);
+    if (total !== startTotal) {
+      const diff = startTotal - total;
+      setSheetStatus(
+        `素点の合計が${fmt(total)}点です(${diff > 0 ? "不足" : "超過"}${fmt(Math.abs(diff))}点)。供託の取り込み漏れがないか確認してください。`,
+        "ng"
+      );
+      return;
+    }
+
+    const sorted = [...players].sort((a, b) => b.score - a.score);
+    const unknown = sorted.map((p) => p.name).filter((n) => !MEMBERS.includes(n));
+
+    sheetBtn.disabled = true;
+    setSheetStatus("送信中...", null);
+    try {
+      const res = await fetch(SHEET_ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          token: SHEET_TOKEN,
+          players: sorted.map((p) => ({ name: p.name, score: p.score })),
+        }),
+        redirect: "follow",
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || "不明なエラー");
+      const warn = unknown.length ? ` ※メンバー表にない名前: ${unknown.join("、")}` : "";
+      setSheetStatus(`入力シートに書き込みました。内容を確認して「更新」にチェックを入れてください。${warn}`, "ok");
+    } catch (err) {
+      setSheetStatus(`送信に失敗しました(${err.message})。通信状態とデプロイ設定を確認してください。`, "ng");
+    } finally {
+      sheetBtn.disabled = false;
+    }
+  }
+
+  sheetBtn.addEventListener("click", sendToSheet);
 
   shareBtn.addEventListener("click", async () => {
     try {
