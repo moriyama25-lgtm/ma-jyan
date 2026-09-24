@@ -609,20 +609,61 @@
     flex: 1 1 auto;
   }
 
-  .share-btn {
+  .room-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.7rem;
+    flex-wrap: wrap;
+  }
+
+  .room-label {
+    font-size: 0.75rem;
+    color: var(--ink-soft);
+    font-weight: 700;
     flex: 0 0 auto;
-    padding: 0.4rem 0.7rem;
+  }
+
+  .room-input {
+    flex: 1 1 8rem;
+    min-width: 0;
+    padding: 0.4rem 0.6rem;
     border-radius: 8px;
     border: 1px solid var(--border);
     background: var(--surface);
     color: var(--ink);
     font-family: inherit;
-    font-size: 0.78rem;
+    font-size: 0.85rem;
     font-weight: 700;
+    letter-spacing: 0.03em;
+  }
+
+  .room-input:focus {
+    outline: none;
+    border-color: var(--gold);
+  }
+
+  .room-btn {
+    flex: 0 0 auto;
+    padding: 0.4rem 0.7rem;
+    border-radius: 8px;
+    border: 1px solid var(--gold);
+    background: var(--gold);
+    color: #14110c;
+    font-family: inherit;
+    font-size: 0.78rem;
+    font-weight: 800;
     cursor: pointer;
   }
 
-  .share-btn:active {
+  .room-btn.ghost {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink);
+    font-weight: 700;
+  }
+
+  .room-btn:active {
     transform: translateY(1px);
   }
 
@@ -696,7 +737,12 @@
     <section>
       <div class="share-bar">
         <span class="share-status" id="shareStatus">接続中...</span>
-        <button class="share-btn" id="shareBtn" type="button">リンクをコピー</button>
+      </div>
+      <div class="room-bar">
+        <label class="room-label" for="roomInput">部屋ID</label>
+        <input class="room-input" id="roomInput" type="text" maxlength="20" autocomplete="off" placeholder="例: TANAKA1" aria-label="部屋ID" />
+        <button class="room-btn" id="roomJoinBtn" type="button">この部屋にする</button>
+        <button class="room-btn ghost" id="roomCopyBtn" type="button">IDをコピー</button>
       </div>
       <div class="mode-bar" id="modeBar">
         <button class="mode-btn" type="button" data-mode="oorasu">オーラス</button>
@@ -883,7 +929,9 @@
   const checkStatus = document.getElementById("checkStatus");
   const checkSub = document.getElementById("checkSub");
   const shareStatus = document.getElementById("shareStatus");
-  const shareBtn = document.getElementById("shareBtn");
+  const roomInput = document.getElementById("roomInput");
+  const roomJoinBtn = document.getElementById("roomJoinBtn");
+  const roomCopyBtn = document.getElementById("roomCopyBtn");
   const sheetBtn = document.getElementById("sheetBtn");
   const sheetStatus = document.getElementById("sheetStatus");
   const memberList = document.getElementById("memberList");
@@ -1219,18 +1267,7 @@
                 kyoutakuBonus
               );
 
-              const oppTable = document.createElement("div");
-              oppTable.className = "cond-table";
-              oppTable.appendChild(
-                condRow(`${O.name}に直撃ロン`, off.direct.tier, off.direct.pay, off.direct.busted)
-              );
-              off.othersResult.forEach((r) => {
-                oppTable.appendChild(condRow(`${r.opp.name}からロン`, r.tier, r.pay, r.busted));
-              });
-              oppTable.appendChild(
-                condRow("自分でツモ", off.tsumo.tier, off.tsumo.total, off.tsumo.busted)
-              );
-              content.appendChild(oppTable);
+              content.appendChild(buildTargetCondTable(off, tiersByIndex[p.index]));
             });
           } else {
             opponents.forEach((O) => {
@@ -1296,18 +1333,7 @@
             gapEl.innerHTML = `1位(${escapeHtml(O.name)})との差 <strong>${fmt(off.gap)}点</strong>`;
             content.appendChild(gapEl);
 
-            const condTable = document.createElement("div");
-            condTable.className = "cond-table";
-            condTable.appendChild(
-              condRow(`${O.name}に直撃ロン`, off.direct.tier, off.direct.pay, off.direct.busted)
-            );
-            off.othersResult.forEach((r) => {
-              condTable.appendChild(condRow(`${r.opp.name}からロン`, r.tier, r.pay, r.busted));
-            });
-            condTable.appendChild(
-              condRow("自分でツモ", off.tsumo.tier, off.tsumo.total, off.tsumo.busted)
-            );
-            content.appendChild(condTable);
+            content.appendChild(buildTargetCondTable(off, tiersByIndex[p.index]));
           } else {
             const gapEl = document.createElement("div");
             gapEl.className = "rank-gap";
@@ -1410,18 +1436,7 @@
         gapEl.innerHTML = `${targetRank}位(${escapeHtml(off.O.name)})との差 <strong>${fmt(off.gap)}点</strong>`;
         content.appendChild(gapEl);
 
-        const condTable = document.createElement("div");
-        condTable.className = "cond-table";
-        condTable.appendChild(
-          condRow(`${off.O.name}に直撃ロン`, off.direct.tier, off.direct.pay, off.direct.busted)
-        );
-        off.othersResult.forEach((r) => {
-          condTable.appendChild(condRow(`${r.opp.name}からロン`, r.tier, r.pay, r.busted));
-        });
-        condTable.appendChild(
-          condRow("自分でツモ", off.tsumo.tier, off.tsumo.total, off.tsumo.busted)
-        );
-        content.appendChild(condTable);
+        content.appendChild(buildTargetCondTable(off, tiersByIndex[p.index]));
       } else if (current === "defense") {
         if (idx < sorted.length - 1) {
           const overtakenTitle = document.createElement("div");
@@ -1615,24 +1630,19 @@
           gapEl.innerHTML = `${gapLabel} <strong>${fmt(off.gap)}点</strong>`;
           resultsEl.appendChild(gapEl);
 
-          const condTable = document.createElement("div");
-          condTable.className = "cond-table";
           if (state.targetId === "self") {
+            const condTable = document.createElement("div");
+            condTable.className = "cond-table";
             off.ronResults.forEach((r) => {
               condTable.appendChild(condRow(`${r.opp.name}からロン`, r.tier, r.pay, r.busted));
             });
-          } else {
             condTable.appendChild(
-              condRow(`${off.O.name}に直撃ロン`, off.direct.tier, off.direct.pay, off.direct.busted)
+              condRow("自分でツモ", off.tsumo.tier, off.tsumo.total, off.tsumo.busted)
             );
-            off.othersResult.forEach((r) => {
-              condTable.appendChild(condRow(`${r.opp.name}からロン`, r.tier, r.pay, r.busted));
-            });
+            resultsEl.appendChild(condTable);
+          } else {
+            resultsEl.appendChild(buildTargetCondTable(off, tiersByIndex[p.index]));
           }
-          condTable.appendChild(
-            condRow("自分でツモ", off.tsumo.tier, off.tsumo.total, off.tsumo.busted)
-          );
-          resultsEl.appendChild(condTable);
         };
 
         select.addEventListener("change", (e) => {
@@ -1671,6 +1681,34 @@
     row.className = "cond-row";
     row.innerHTML = `<span class="cond-label">${label}</span><span class="cond-value">${valueText}</span>`;
     return row;
+  }
+
+  // othersResult には対象(O)以外の2人分の結果が入っている。
+  // 「O以外からロン」は1行にまとめるので、2人のうち条件が厳しい方(より高い翻数が必要な方)を代表として使う。
+  function harderOthersResult(othersResult, winnerTiers) {
+    let worst = othersResult[0];
+    for (let i = 1; i < othersResult.length; i++) {
+      const r = othersResult[i];
+      const worstIdx = worst.tier ? winnerTiers.indexOf(worst.tier) : Infinity;
+      const rIdx = r.tier ? winnerTiers.indexOf(r.tier) : Infinity;
+      if (rIdx > worstIdx || (rIdx === worstIdx && worst.busted && !r.busted)) {
+        worst = r;
+      }
+    }
+    return worst;
+  }
+
+  // ある相手(O)を抜く条件を「O以外から出上がり」「O直撃」「自分でツモ」の3行に単純化して表示する。
+  function buildTargetCondTable(off, winnerTiers) {
+    const table = document.createElement("div");
+    table.className = "cond-table";
+    const merged = harderOthersResult(off.othersResult, winnerTiers);
+    table.appendChild(condRow(`${off.O.name}以外から出上がり`, merged.tier, merged.pay, merged.busted));
+    table.appendChild(
+      condRow(`${off.O.name}に直撃ロン`, off.direct.tier, off.direct.pay, off.direct.busted)
+    );
+    table.appendChild(condRow("自分でツモ", off.tsumo.tier, off.tsumo.total, off.tsumo.busted));
+    return table;
   }
 
   function buildOpponentThresholdTable(p, opponents, threshold, honbaRon, honbaTsumoEach, tiersByIndex) {
@@ -1777,17 +1815,42 @@
     return Math.random().toString(36).slice(2, 8).toUpperCase();
   }
 
-  const urlParams = new URLSearchParams(location.search);
-  let roomId = urlParams.get("room");
-  if (!roomId) {
-    roomId = makeRoomId();
-    urlParams.set("room", roomId);
-    history.replaceState(null, "", `${location.pathname}?${urlParams.toString()}`);
+  // Firebaseのキーとして使えない文字(. # $ [ ] /)や空白を取り除く。
+  function sanitizeRoomId(raw) {
+    return (raw || "")
+      .trim()
+      .toUpperCase()
+      .replace(/[.#$\[\]/\s]/g, "")
+      .slice(0, 20);
   }
-  const roomRef = db.ref(`rooms/${roomId}`);
 
+  let roomId = null;
+  let roomRef = null;
   let applyingRemote = false;
   let shareTimer = null;
+
+  function subscribeRoom(id) {
+    if (roomRef) roomRef.off();
+    roomId = id;
+    roomInput.value = roomId;
+
+    const urlParams = new URLSearchParams(location.search);
+    urlParams.set("room", roomId);
+    history.replaceState(null, "", `${location.pathname}?${urlParams.toString()}`);
+
+    roomRef = db.ref(`rooms/${roomId}`);
+    shareStatus.textContent = `部屋: ${roomId}(接続中...)`;
+    roomRef.on("value", (snap) => {
+      const val = snap.val();
+      if (val) {
+        applySharedState(val);
+        shareStatus.textContent = `部屋: ${roomId}(同期中)`;
+      } else {
+        shareStatus.textContent = `部屋: ${roomId}(新規)`;
+        scheduleShare();
+      }
+    });
+  }
 
   function collectSharedState() {
     return {
@@ -1836,16 +1899,8 @@
     render();
   }
 
-  roomRef.on("value", (snap) => {
-    const val = snap.val();
-    if (val) {
-      applySharedState(val);
-      shareStatus.textContent = `部屋: ${roomId}(同期中)`;
-    } else {
-      shareStatus.textContent = `部屋: ${roomId}(新規)`;
-      scheduleShare();
-    }
-  });
+  const initialRoomId = sanitizeRoomId(new URLSearchParams(location.search).get("room")) || makeRoomId();
+  subscribeRoom(initialRoomId);
 
   function setSheetStatus(text, state) {
     sheetStatus.textContent = text;
@@ -1898,15 +1953,32 @@
 
   sheetBtn.addEventListener("click", sendToSheet);
 
-  shareBtn.addEventListener("click", async () => {
+  function joinRoomFromInput() {
+    const id = sanitizeRoomId(roomInput.value) || makeRoomId();
+    if (id === roomId) {
+      roomInput.value = roomId;
+      return;
+    }
+    subscribeRoom(id);
+  }
+
+  roomJoinBtn.addEventListener("click", joinRoomFromInput);
+  roomInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      joinRoomFromInput();
+    }
+  });
+
+  roomCopyBtn.addEventListener("click", async () => {
     try {
-      await navigator.clipboard.writeText(location.href);
-      shareBtn.textContent = "コピーしました";
+      await navigator.clipboard.writeText(roomId);
+      roomCopyBtn.textContent = "コピーしました";
     } catch (e) {
-      shareBtn.textContent = location.href;
+      roomCopyBtn.textContent = roomId;
     }
     setTimeout(() => {
-      shareBtn.textContent = "リンクをコピー";
+      roomCopyBtn.textContent = "IDをコピー";
     }, 1500);
   });
 
