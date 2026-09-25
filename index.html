@@ -1279,8 +1279,8 @@
           const opponents = sorted.slice(1);
 
           if (currentLeader === "nextTurn") {
-            // 役満→満貫の順に、出上がり/ツモそれぞれで相手の点数がどれだけ動くかを一覧表示する。
-            const NEXT_TURN_TIERS = [...HIGH_TIERS.slice(0, 5)].reverse(); // 役満,三倍満,倍満,跳満,満貫
+            // 今一番近い(次に突きつけられる)条件について、出上がり/直撃/ツモの3つで
+            // 「自分が何を上がればその条件を突きつけられるか」を示す。
             opponents.forEach((O) => {
               const gap = p.score - O.score;
               const rest = opponents.filter((x) => x !== O);
@@ -1293,35 +1293,34 @@
                 honbaTsumoEach,
                 kyoutakuBonus
               );
+              const curIdx = currentLadderIndex(ladder, gap);
+              if (curIdx === -1) {
+                content.appendChild(infoRow(tag(O), "役満を直撃されても安全です"));
+                return;
+              }
+              if (curIdx === ladder.length - 1) {
+                content.appendChild(infoRow(tag(O), "すでに役満条件を突きつけています"));
+                return;
+              }
+              const targetLevel = ladder[curIdx + 1];
 
               const oppTitle = document.createElement("div");
               oppTitle.className = "defense-heading";
-              oppTitle.textContent = `${tag(O)}の次局条件`;
+              oppTitle.textContent = `${tag(O)}に${targetLevel.name}条件を突きつけるには(現在:${ladder[curIdx].name}で届く)`;
               content.appendChild(oppTitle);
 
-              const table = document.createElement("div");
-              table.className = "cond-table";
-
-              NEXT_TURN_TIERS.forEach((tier) => {
-                const ronItem = ladder.find((it) => it.kind === "otherRon" && it.tier === tier);
-                const tsumoItem = ladder.find((it) => it.kind === "tsumo" && it.tier === tier);
-                table.appendChild(
-                  pointsRow(`${tier.name}出上がり`, ronItem.swing, ronItem.swing > gap)
-                );
-                table.appendChild(
-                  pointsRow(`${tier.name}ツモ`, tsumoItem.swing, tsumoItem.swing > gap)
-                );
-              });
-
-              table.appendChild(pointsRow(`${tag(O)}テンパイかつ自分ノーテン`, 3000, 3000 > gap));
-              table.appendChild(
-                pointsRow(`${tag(O)}の1人テンパイまたは自分の1人ノーテン`, 4000, 4000 > gap)
+              const virtualO = { ...O, score: O.score + targetLevel.swing };
+              const off = computeOffense(
+                tiersByIndex[p.index],
+                p,
+                virtualO,
+                rest,
+                honbaRon,
+                honbaTsumoEach,
+                kyoutakuBonus
               );
 
-              const anywin = ladder.find((it) => it.kind === "anywin");
-              table.appendChild(pointsRow("なんでも上がり", anywin.swing, anywin.swing > gap));
-
-              content.appendChild(table);
+              content.appendChild(buildTargetCondTable(off, tiersByIndex[p.index]));
             });
           } else {
             opponents.forEach((O) => {
@@ -1743,15 +1742,6 @@
     const row = document.createElement("div");
     row.className = "cond-row";
     row.innerHTML = `<span class="cond-label">${label}</span><span class="cond-value">${valueText}</span>`;
-    return row;
-  }
-
-  // 相手の点数がどれだけ動くかをそのまま表示する行。danger が true なら「逆転される」バッジを付ける。
-  function pointsRow(label, points, danger) {
-    const row = document.createElement("div");
-    row.className = "cond-row";
-    const badge = danger ? ` <span class="badge-hako">逆転される</span>` : "";
-    row.innerHTML = `<span class="cond-label">${label}</span><span class="cond-value">${fmt(points)}点${badge}</span>`;
     return row;
   }
 
