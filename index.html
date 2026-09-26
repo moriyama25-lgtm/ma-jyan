@@ -1280,8 +1280,10 @@
 
           if (currentLeader === "nextTurn") {
             // 今一番近い(次に突きつけられる)条件について、出上がり/直撃/ツモの3つで
-            // 「自分が何を上がればその条件を突きつけられるか」を示す。
-            opponents.forEach((O) => {
+            // 「自分が何を上がればその条件を突きつけられるか」を示す。一番の脅威である
+            // 2位の分だけ常に表示し、3位以下は押したら見れるようにする。
+            const buildNextSection = (O) => {
+              const wrap = document.createElement("div");
               const gap = p.score - O.score;
               const rest = opponents.filter((x) => x !== O);
               const ladder = buildLadder(
@@ -1295,19 +1297,19 @@
               );
               const curIdx = currentLadderIndex(ladder, gap);
               if (curIdx === -1) {
-                content.appendChild(infoRow(tag(O), "役満を直撃されても安全です"));
-                return;
+                wrap.appendChild(infoRow(tag(O), "役満を直撃されても安全です"));
+                return wrap;
               }
               if (curIdx === ladder.length - 1) {
-                content.appendChild(infoRow(tag(O), "すでに役満条件を突きつけています"));
-                return;
+                wrap.appendChild(infoRow(tag(O), "すでに役満条件を突きつけています"));
+                return wrap;
               }
               const targetLevel = ladder[curIdx + 1];
 
               const oppTitle = document.createElement("div");
               oppTitle.className = "defense-heading";
               oppTitle.textContent = `${tag(O)}に${targetLevel.name}条件を突きつけるには(現在:${ladder[curIdx].name}で届く)`;
-              content.appendChild(oppTitle);
+              wrap.appendChild(oppTitle);
 
               const virtualO = { ...O, score: O.score + targetLevel.swing };
               const off = computeOffense(
@@ -1320,14 +1322,25 @@
                 kyoutakuBonus
               );
 
-              content.appendChild(buildTargetCondTable(off, tiersByIndex[p.index]));
-            });
+              wrap.appendChild(buildTargetCondTable(off, tiersByIndex[p.index]));
+              return wrap;
+            };
+
+            const [primaryNext, ...restNext] = opponents;
+            content.appendChild(buildNextSection(primaryNext));
+            if (restNext.length > 0) {
+              const detailsBody = document.createElement("div");
+              restNext.forEach((O) => detailsBody.appendChild(buildNextSection(O)));
+              content.appendChild(buildDetails("他の相手への条件も見る", detailsBody));
+            }
           } else {
-            opponents.forEach((O) => {
+            // 一番飛びやすい最下位を飛ばす条件だけ常に表示し、他は押したら見れるようにする。
+            const buildFlySection = (O) => {
+              const wrap = document.createElement("div");
               const oppTitle = document.createElement("div");
               oppTitle.className = "defense-heading";
               oppTitle.textContent = `${tag(O)}を飛ばして終了させるには`;
-              content.appendChild(oppTitle);
+              wrap.appendChild(oppTitle);
 
               const directTier = findTier(tiersByIndex[p.index], (t) => {
                 const pay = ronAmount(t, p.isDealer) + honbaRon;
@@ -1349,8 +1362,18 @@
               oppTable.appendChild(
                 condRow(`自分のツモで${tag(O)}を飛ばす`, tsumoTier, tsumoPay, false)
               );
-              content.appendChild(oppTable);
-            });
+              wrap.appendChild(oppTable);
+              return wrap;
+            };
+
+            const lastPlace = opponents[opponents.length - 1];
+            const otherRanks = opponents.slice(0, -1);
+            content.appendChild(buildFlySection(lastPlace));
+            if (otherRanks.length > 0) {
+              const detailsBody = document.createElement("div");
+              otherRanks.forEach((O) => detailsBody.appendChild(buildFlySection(O)));
+              content.appendChild(buildDetails("他の順位を飛ばす条件も見る", detailsBody));
+            }
           }
         } else {
           const otherTabs = [
@@ -1388,29 +1411,34 @@
 
             content.appendChild(buildTargetCondTable(off, tiersByIndex[p.index]));
           } else {
-            const gapEl = document.createElement("div");
-            gapEl.className = "rank-gap";
-            gapEl.innerHTML = `1位(${escapeHtml(O.name)})との差 <strong>${fmt(off.gap)}点</strong>`;
-            content.appendChild(gapEl);
+            // 自分の1個上の順位への条件作りだけ常に表示し、さらに上の順位は押したら見れるようにする。
+            const above = sorted.slice(0, idx); // [1位, 2位, ...,自分の1個上] の順
+            const buildNextTurnSection = (target) => {
+              const wrap = document.createElement("div");
+              const targetGap = target.score - p.score;
 
-            const opponentsAll = sorted.filter((x) => x !== p);
-            const others = opponentsAll.filter((x) => x !== O);
-            const ladder = buildLadder(
-              p,
-              O,
-              others,
-              tiersByIndex[p.index],
-              honbaRon,
-              honbaTsumoEach,
-              kyoutakuBonus
-            );
-            const curIdx = currentLadderIndex(ladder, off.gap);
+              const gapEl = document.createElement("div");
+              gapEl.className = "rank-gap";
+              gapEl.innerHTML = `${tag(target)}との差 <strong>${fmt(targetGap)}点</strong>`;
+              wrap.appendChild(gapEl);
 
-            if (curIdx === 0) {
-              content.appendChild(
-                infoRow("現状", `すでに${ladder[0].name}で1位に届きます`)
+              const opponentsAll = sorted.filter((x) => x !== p);
+              const others = opponentsAll.filter((x) => x !== target);
+              const ladder = buildLadder(
+                p,
+                target,
+                others,
+                tiersByIndex[p.index],
+                honbaRon,
+                honbaTsumoEach,
+                kyoutakuBonus
               );
-            } else {
+              const curIdx = currentLadderIndex(ladder, targetGap);
+
+              if (curIdx === 0) {
+                wrap.appendChild(infoRow("現状", `すでに${ladder[0].name}で${tag(target)}に届きます`));
+                return wrap;
+              }
               const targetLevel = curIdx === -1 ? ladder[ladder.length - 1] : ladder[curIdx - 1];
 
               const goalTitle = document.createElement("div");
@@ -1419,13 +1447,13 @@
                 curIdx === -1
                   ? `まず${targetLevel.name}条件を得るには(現在は四倍役満でも届かない)`
                   : `${targetLevel.name}条件を得るには(現在:${ladder[curIdx].name}が必要)`;
-              content.appendChild(goalTitle);
+              wrap.appendChild(goalTitle);
 
               const mOff = computeThresholdOffense(
                 tiersByIndex[p.index],
                 p,
                 opponentsAll,
-                p.score + Math.max(0, off.gap - targetLevel.swing),
+                p.score + Math.max(0, targetGap - targetLevel.swing),
                 honbaRon,
                 honbaTsumoEach,
                 kyoutakuBonus
@@ -1438,7 +1466,20 @@
               mTable.appendChild(
                 condRow("自分でツモ", mOff.tsumo.tier, mOff.tsumo.total, mOff.tsumo.busted)
               );
-              content.appendChild(mTable);
+              wrap.appendChild(mTable);
+              return wrap;
+            };
+
+            const primaryAbove = above[above.length - 1];
+            const restAbove = above.slice(0, -1);
+            content.appendChild(buildNextTurnSection(primaryAbove));
+            if (restAbove.length > 0) {
+              const detailsBody = document.createElement("div");
+              restAbove
+                .slice()
+                .reverse()
+                .forEach((target) => detailsBody.appendChild(buildNextTurnSection(target)));
+              content.appendChild(buildDetails("さらに上の順位への条件も見る", detailsBody));
             }
           }
         }
@@ -1503,60 +1544,82 @@
           tsumoTable.className = "cond-table";
 
           const Q = sorted[idx + 1];
-          const gap = Q.score - p.score;
-          const stayOpponents = sorted.filter((x) => x !== p);
+          // Qとの現在の差(正の値)。これを超えて放銃/ツモ支払いすると、自分がQより下になる。
+          const dropGap = p.score - Q.score;
+          const others = sorted.filter((x) => x !== p && x !== Q);
 
-          stayOpponents.forEach((O) => {
-            if (O === Q) {
-              const defOff = offenseLevels[idx + 1][0];
-              overtakenTable.appendChild(
-                condRow(
-                  `${tag(O)}へ直撃放銃`,
-                  defOff.direct.tier,
-                  defOff.direct.pay,
-                  defOff.direct.busted,
-                  "四倍役満でも安全"
-                )
-              );
-              const contrib = defOff.tsumo.perOpp.get(p.index);
-              tsumoTable.appendChild(
-                condRow(
-                  `${tag(O)}のツモへの支払い`,
-                  defOff.tsumo.tier,
-                  contrib ? contrib.pay : null,
-                  contrib ? contrib.busted : false,
-                  "四倍役満でも安全"
-                )
-              );
-              return;
-            }
+          {
+            const defOff = offenseLevels[idx + 1][0];
+            overtakenTable.appendChild(
+              condRow(
+                `${tag(Q)}へ直撃放銃`,
+                defOff.direct.tier,
+                defOff.direct.pay,
+                defOff.direct.busted,
+                "四倍役満でも安全"
+              )
+            );
+            const contrib = defOff.tsumo.perOpp.get(p.index);
+            tsumoTable.appendChild(
+              condRow(
+                `${tag(Q)}のツモへの支払い`,
+                defOff.tsumo.tier,
+                contrib ? contrib.pay : null,
+                contrib ? contrib.busted : false,
+                "四倍役満でも安全"
+              )
+            );
+          }
 
+          // Q以外の2人は、自分がQより下がるかどうかの閾値(dropGap)は同じなので、
+          // 2人とも非親なら計算結果も同じになり1行にまとめる。片方が親なら金額が変わるので分ける。
+          const otherResults = others.map((O) => {
             const winnerTiers = tiersByIndex[O.index];
 
             const directTier = findTier(winnerTiers, (t) => {
               const pay = ronAmount(t, O.isDealer) + honbaRon;
-              return pay > gap;
+              return pay > dropGap;
             });
             const directPay = directTier ? ronAmount(directTier, O.isDealer) + honbaRon : null;
-            overtakenTable.appendChild(
-              condRow(`${tag(O)}へ直撃放銃`, directTier, directPay, false, "四倍役満でも安全")
-            );
 
             const tsumoTier = findTier(winnerTiers, (t) => {
               const payFromP = tsumoPayFrom(t, O.isDealer, p.isDealer) + honbaTsumoEach;
               const payFromQ = tsumoPayFrom(t, O.isDealer, Q.isDealer) + honbaTsumoEach;
-              return payFromP > gap + payFromQ;
+              return payFromP > dropGap + payFromQ;
             });
             const tsumoPay = tsumoTier
               ? tsumoPayFrom(tsumoTier, O.isDealer, p.isDealer) + honbaTsumoEach
               : null;
-            tsumoTable.appendChild(
-              condRow(`${tag(O)}のツモへの支払い`, tsumoTier, tsumoPay, false, "四倍役満でも安全")
-            );
+
+            return { O, directTier, directPay, tsumoTier, tsumoPay };
           });
 
-          const notenRow = notenRiskRow(tag(Q), gap);
-          if (notenRow) overtakenTable.appendChild(notenRow);
+          const [r0, r1] = otherResults;
+          const directSame = r0.directTier === r1.directTier && r0.directPay === r1.directPay;
+          if (directSame) {
+            overtakenTable.appendChild(
+              condRow(`${tag(r0.O)}・${tag(r1.O)}へ放銃`, r0.directTier, r0.directPay, false, "四倍役満でも安全")
+            );
+          } else {
+            otherResults.forEach((r) => {
+              const label = r.O.isDealer ? `${tag(r.O)}(親)へ放銃` : `${tag(r.O)}へ放銃`;
+              overtakenTable.appendChild(condRow(label, r.directTier, r.directPay, false, "四倍役満でも安全"));
+            });
+          }
+
+          const tsumoSame = r0.tsumoTier === r1.tsumoTier && r0.tsumoPay === r1.tsumoPay;
+          if (tsumoSame) {
+            tsumoTable.appendChild(
+              condRow(`${tag(r0.O)}・${tag(r1.O)}のツモへの支払い`, r0.tsumoTier, r0.tsumoPay, false, "四倍役満でも安全")
+            );
+          } else {
+            otherResults.forEach((r) => {
+              const label = r.O.isDealer ? `${tag(r.O)}(親)のツモへの支払い` : `${tag(r.O)}のツモへの支払い`;
+              tsumoTable.appendChild(condRow(label, r.tsumoTier, r.tsumoPay, false, "四倍役満でも安全"));
+            });
+          }
+
+          notenRiskRows(tag(Q), dropGap).forEach((row) => overtakenTable.appendChild(row));
           content.appendChild(overtakenTable);
 
           content.appendChild(buildDetails("3人のツモへの支払いを見る", tsumoTable));
@@ -1769,6 +1832,7 @@
       condRow(`${tag(off.O)}に直撃ロン`, off.direct.tier, off.direct.pay, off.direct.busted)
     );
     table.appendChild(condRow("自分でツモ", off.tsumo.tier, off.tsumo.total, off.tsumo.busted));
+    notenOpportunityRows(tag(off.O), off.gap).forEach((row) => table.appendChild(row));
     return table;
   }
 
@@ -1779,7 +1843,15 @@
     table.className = "cond-table";
     const merged = pickHardest(off.ronResults, winnerTiers);
     const mergedIdx = merged.tier ? winnerTiers.indexOf(merged.tier) : Infinity;
-    table.appendChild(condRow(ronLabel, merged.tier, merged.pay, merged.busted));
+
+    // 出上がりとツモで必要な手が同じなら「上がり」1行にまとめる。
+    const sameAsTsumo = merged.tier === off.tsumo.tier && merged.pay === off.tsumo.total;
+    if (sameAsTsumo) {
+      table.appendChild(condRow("上がり", merged.tier, merged.pay, merged.busted || off.tsumo.busted));
+    } else {
+      table.appendChild(condRow(ronLabel, merged.tier, merged.pay, merged.busted));
+    }
+
     off.ronResults.forEach((r) => {
       if (!r.tier) return;
       const idx = winnerTiers.indexOf(r.tier);
@@ -1787,7 +1859,10 @@
         table.appendChild(condRow(`${tag(r.opp)}から上がる`, r.tier, r.pay, r.busted));
       }
     });
-    table.appendChild(condRow("自分でツモ", off.tsumo.tier, off.tsumo.total, off.tsumo.busted));
+
+    if (!sameAsTsumo) {
+      table.appendChild(condRow("自分でツモ", off.tsumo.tier, off.tsumo.total, off.tsumo.busted));
+    }
     return table;
   }
 
@@ -1817,22 +1892,33 @@
     return table;
   }
 
-  function notenRiskRow(qName, gap) {
-    let label;
-    let rangeText;
-    if (gap < 3000) {
-      label = `${qName}テンパイかつ自分ノーテン`;
-      rangeText = "3,000〜4,000";
-    } else if (gap < 4000) {
-      label = `${qName}の1人テンパイまたは自分の1人ノーテン`;
-      rangeText = fmt(4000);
-    } else {
-      return null;
-    }
+  // ノーテン罰符での点数移動を1行分作る。2v2の均等割りなら3,000点、1vs3の偏った割りなら4,000点動く。
+  function buildNotenPointsRow(label, amount, badgeText) {
     const row = document.createElement("div");
     row.className = "cond-row";
-    row.innerHTML = `<span class="cond-label">${label}</span><span class="cond-value"><span class="pts">(${rangeText}点動く)</span> <span class="badge-hako">逆転される</span></span>`;
+    const badge = badgeText ? ` <span class="badge-hako">${badgeText}</span>` : "";
+    row.innerHTML = `<span class="cond-label">${label}</span><span class="cond-value"><span class="pts">(${fmt(amount)}点動く)</span>${badge}</span>`;
     return row;
+  }
+
+  // 守り用: 自分がノーテン・相手(qTag)がテンパイだと落とされるリスクを示す(該当する時だけ)。
+  // 3,000点の方(2人テンパイ2人ノーテンの均等割り)が成立するなら、それより大きい4,000点の方は
+  // わざわざ言わなくても包含されるので出さない。
+  function notenRiskRows(qTag, gap) {
+    if (gap < 3000) return [buildNotenPointsRow(`${qTag}テンパイかつ自分ノーテン`, 3000, "逆転される")];
+    if (gap < 4000) {
+      return [buildNotenPointsRow(`${qTag}の1人テンパイまたは自分の1人ノーテン`, 4000, "逆転される")];
+    }
+    return [];
+  }
+
+  // 攻め用: 自分がテンパイ・相手(targetTag)がノーテンだと追いつけるチャンスを示す(該当する時だけ)。
+  function notenOpportunityRows(targetTag, gap) {
+    if (gap < 3000) return [buildNotenPointsRow(`自分テンパイかつ${targetTag}ノーテン`, 3000, "追いつける")];
+    if (gap < 4000) {
+      return [buildNotenPointsRow(`自分の1人テンパイまたは${targetTag}の1人ノーテン`, 4000, "追いつける")];
+    }
+    return [];
   }
 
   function escapeHtml(str) {
