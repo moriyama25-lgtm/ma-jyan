@@ -1086,9 +1086,11 @@ if (typeof document !== 'undefined') {
         bump(-1, 0, ts.key);
       } else {
         const r = analyzeDraw(c, k, t, mv);
-        const o = sortOpts(r.opts, melds)[0];
-        const better = r.best < s || (s === 0 && (o.count > curCount || (o.value && curValue && o.value.hv > curValue.hv)));
-        if (better || state.showAll) {
+        // 引いた牌をそのまま切る（ツモ切り）は手が変わらないので出さない
+        const own = r.opts.filter((x) => x.discard !== t);
+        const o = own.length ? sortOpts(own, melds)[0] : null;
+        const better = o && (r.best < s || (s === 0 && (o.count > curCount || (o.value && curValue && o.value.hv > curValue.hv))));
+        if (o && (better || state.showAll)) {
           lines.push(optLine(o, melds, actHTML('ツモ', [t])));
           bump(o.shanten, o.count, o.value ? o.value.key : 0);
         }
@@ -1112,12 +1114,22 @@ if (typeof document !== 'undefined') {
       }
       if (lines.length) rows.push({ t, lines, score });
     }
+    // 黒5を持っていて赤5がまだ見えていなければ、赤5を引いて黒5と入れ替えると形はそのまま＋1翻
+    if (c[4] >= 1 && !state.aka && v[4] < 4) {
+      const tiles = ukeireOf(c, k, s);
+      const o = { discard: 4, shanten: s, tiles, count: remainAfter(c, tiles, 4, mv), hand: c.slice() };
+      o.value = optionValue(o, melds, { ...rules(), aka: true });
+      const lead = `<span class="act">ツモ</span><span class="tiles inl">${tileHTML(4, 'xs aka')}</span>`;
+      const line = optLine(o, melds, lead).replace('<span class="c-val">', '<span class="c-val"><span class="tag up">赤と入れ替え +1翻</span>');
+      const val = o.value ? o.value.key : 0;
+      rows.push({ t: 4, red: true, lines: [line], score: state.sort === 'value' ? [s, -val, -o.count] : [s, -o.count, -val] });
+    }
     rows.sort((p, q) => { for (let i = 0; i < 3; i++) if (p.score[i] !== q.score[i]) return p.score[i] - q.score[i]; return p.t - q.t; });
     let html = `<div class="sechead"><h3 class="sec">次の牌でどうなるか</h3>
       <label class="toggle"><input type="checkbox" data-toggle="showAll" ${state.showAll ? 'checked' : ''}/> 変化なしも表示</label></div>`;
     if (!rows.length) return html + '<p class="note">良くなる牌はありません。</p>';
     html += `<div class="next"><div class="nrow nhead"><div class="ncell">来る牌</div><div class="nlines">${lineHead(true)}</div></div>`;
-    for (const r of rows) html += `<div class="nrow"><div class="ncell">${tileHTML(r.t, 'sm')}<span class="muted">残${4 - v[r.t]}</span></div><div class="nlines">${r.lines.join('')}</div></div>`;
+    for (const r of rows) html += `<div class="nrow"><div class="ncell">${tileHTML(r.t, r.red ? 'sm aka' : 'sm')}<span class="muted">残${r.red ? 1 : 4 - v[r.t]}</span></div><div class="nlines">${r.lines.join('')}</div></div>`;
     html += '</div>';
     if (calls.length && isMenzen(melds)) html += '<p class="note">鳴くと清一色6→5翻・混一色3→2翻・一通2→1翻、立直・ツモ・平和・一盃口は消えます。</p>';
     return html;
