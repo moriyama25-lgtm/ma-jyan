@@ -1,0 +1,1278 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>清一色・混一色 待ち判定</title>
+<style>
+  :root {
+    --bg: #eee5cf;
+    --surface: #faf5e6;
+    --surface-2: #f0e8d4;
+    --ink: #2a2116;
+    --ink-soft: #6f6653;
+    --border: #d9cca8;
+    --gold: #a6822f;
+    --red: #a83430;
+    --green: #2f6b4f;
+    --blue: #2c5a8c;
+    --hl: #f3dc9a;
+    --shadow: 0 1px 2px rgba(30, 20, 0, 0.08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0e2620;
+      --surface: #163a2f;
+      --surface-2: #1c483b;
+      --ink: #f1ead9;
+      --ink-soft: #b7ab8e;
+      --border: #2b5748;
+      --gold: #d8b25c;
+      --red: #e2756e;
+      --green: #74c398;
+      --blue: #8db8e8;
+      --hl: #5a4a1c;
+      --shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0e2620;
+    --surface: #163a2f;
+    --surface-2: #1c483b;
+    --ink: #f1ead9;
+    --ink-soft: #b7ab8e;
+    --border: #2b5748;
+    --gold: #d8b25c;
+    --red: #e2756e;
+    --green: #74c398;
+    --blue: #8db8e8;
+    --hl: #5a4a1c;
+    --shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Hiragino Sans", "Yu Gothic", "YuGothic", "Noto Sans JP", sans-serif;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.5;
+  }
+  main { max-width: 860px; margin: 0 auto; padding: 20px 16px 60px; }
+  h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: 0.02em; }
+  .lead { color: var(--ink-soft); font-size: 13px; margin: 0 0 16px; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: var(--shadow);
+    padding: 14px;
+    margin-bottom: 14px;
+  }
+  .card h2 { font-size: 15px; margin: 0 0 10px; color: var(--gold); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 10px; }
+  .label { font-size: 12px; color: var(--ink-soft); }
+
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+  .seg button {
+    border: 0; background: var(--surface-2); color: var(--ink);
+    padding: 6px 11px; font: inherit; font-size: 13px; cursor: pointer;
+  }
+  .seg button + button { border-left: 1px solid var(--border); }
+  .seg button.on { background: var(--gold); color: var(--surface); font-weight: 700; }
+  select, input[type="text"] {
+    font: inherit; font-size: 14px; color: var(--ink);
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 7px; padding: 6px 8px;
+  }
+  input[type="text"] { flex: 1 1 200px; min-width: 0; }
+  .btn {
+    font: inherit; font-size: 13px; cursor: pointer;
+    background: var(--surface-2); color: var(--ink);
+    border: 1px solid var(--border); border-radius: 7px; padding: 6px 12px;
+  }
+  .btn.primary { background: var(--green); color: #fff; border-color: transparent; }
+
+  /* tiles */
+  .tiles { display: flex; flex-wrap: wrap; gap: 3px; align-items: flex-end; }
+  .tile {
+    --tw: clamp(22px, 6vw, 36px);
+    display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
+    width: var(--tw); height: calc(var(--tw) * 1.36);
+    background: #fbf8ef; color: #222;
+    border: 1px solid #cbbf9f; border-bottom-width: 3px; border-radius: 5px;
+    font-weight: 700; line-height: 1; user-select: none; flex: none;
+  }
+  .tile .n { font-size: calc(var(--tw) * 0.55); }
+  .tile .s { font-size: calc(var(--tw) * 0.28); margin-top: 2px; }
+  .tile.m .s { color: #b3261e; }
+  .tile.p .s { color: #1f4e8c; }
+  .tile.s .s { color: #1d6b3c; }
+  .tile.z .n { font-size: calc(var(--tw) * 0.6); }
+  .tile.z.hatsu .n { color: #1d6b3c; }
+  .tile.z.chun .n { color: #b3261e; }
+  .tile.z.haku .n { color: #9a9a9a; }
+  .tile.sm { --tw: 24px; }
+  .tile.xs { --tw: 20px; }
+  button.tile { cursor: pointer; padding: 0; font-family: inherit; }
+  button.tile:hover { transform: translateY(-2px); }
+  button.tile:disabled { opacity: 0.35; cursor: default; transform: none; }
+  .tile.drawn { margin-left: 8px; }
+  .palette { margin-bottom: 10px; }
+  .palette .tile { --tw: clamp(26px, 8vw, 38px); }
+  .hand-box {
+    min-height: 64px; padding: 8px; border-radius: 8px;
+    background: var(--surface-2); border: 1px dashed var(--border);
+    display: flex; align-items: center;
+  }
+  .hand-box > .tiles { flex: 1; min-width: 0; }
+  .opt .tiles { min-width: 0; }
+  .hand-box .empty { color: var(--ink-soft); font-size: 13px; }
+  .count { font-size: 12px; color: var(--ink-soft); margin-left: auto; padding-left: 8px; }
+
+  /* results */
+  .status { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+  .status .big { font-size: 22px; font-weight: 800; }
+  .status .big.tenpai { color: var(--green); }
+  .status .big.agari { color: var(--red); }
+  .status .sub { color: var(--ink-soft); font-size: 13px; }
+  .waits { display: flex; flex-wrap: wrap; gap: 10px; margin: 6px 0 4px; }
+  .wait-chip { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: var(--ink-soft); }
+  .forms { margin-top: 10px; display: grid; gap: 6px; }
+  .form-row {
+    display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start;
+    padding: 6px 8px; border-radius: 7px; background: var(--surface-2);
+  }
+  .form-list { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+  .blk { display: inline-block; padding: 0 4px; margin-right: 3px; border-radius: 4px; border: 1px solid var(--border); background: var(--surface); }
+  .blk.waitpart { background: var(--hl); border-color: var(--gold); font-weight: 700; }
+  .wtype { font-size: 11px; color: var(--ink-soft); margin-left: 4px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-weight: 600; color: var(--ink-soft); font-size: 12px; padding: 6px 6px; border-bottom: 1px solid var(--border); }
+  td { padding: 7px 6px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  .opt + .opt { margin-top: 6px; padding-top: 6px; border-top: 1px dotted var(--border); }
+  .opt { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+  .tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 99px; font-weight: 700; white-space: nowrap; }
+  .tag.agari { background: var(--red); color: #fff; }
+  .tag.tenpai { background: var(--green); color: #fff; }
+  .tag.up { background: var(--gold); color: #fff; }
+  .tag.same { background: var(--surface-2); color: var(--ink-soft); border: 1px solid var(--border); }
+  .num { font-weight: 700; }
+  .muted { color: var(--ink-soft); font-size: 12px; }
+  .note { color: var(--ink-soft); font-size: 12px; margin: 8px 0 0; }
+  .toggle { font-size: 13px; display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+  .table-wrap { overflow-x: auto; }
+  .hidden { display: none !important; }
+  .quiz-cover { text-align: center; padding: 24px 8px; }
+  .quiz-cover p { margin: 0 0 12px; color: var(--ink-soft); }
+  .msg { color: var(--red); font-size: 12px; min-height: 18px; }
+
+  .tbtn { all: unset; cursor: pointer; display: inline-flex; }
+  .tbtn:focus-visible { outline: 2px solid var(--gold); border-radius: 5px; }
+  .tile.used { opacity: 0.3; }
+  .tile.aka .n, .tile.aka .s { color: #d0241b !important; }
+  .tile.aka { box-shadow: inset 0 0 0 1px #e8a29c; }
+  .tile.junk { background: repeating-linear-gradient(135deg, #e9e4d6 0 4px, #f6f2e7 4px 8px); color: #7a7466; border-style: dashed; }
+  .tile.junk .n { font-size: calc(var(--tw) * 0.5); }
+  .pal-sep { width: 6px; }
+  .tiles.inl { display: inline-flex; gap: 2px; }
+  .melds { display: inline-flex; gap: 8px; margin-left: 10px; flex-wrap: wrap; }
+  .meld { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; }
+  .meld .tiles.inl { gap: 1px; }
+  .mname { font-size: 10px; color: var(--ink-soft); }
+  .sec { font-size: 15px; margin: 18px 0 8px; color: var(--gold); }
+  h3.sec { font-size: 14px; }
+  .wcell { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .ykrow { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; margin-top: 4px; font-size: 12px; }
+  .yklabel { font-size: 11px; font-weight: 700; color: var(--ink-soft); min-width: 28px; }
+  .yk { padding: 0 5px; border-radius: 4px; background: var(--surface); border: 1px solid var(--border); }
+  .yk b { margin-left: 2px; color: var(--red); }
+  .sc { color: var(--ink-soft); }
+  .sc b { color: var(--ink); }
+  .val { font-size: 12px; font-weight: 700; color: var(--red); white-space: nowrap; }
+  .cmp { display: grid; gap: 6px; }
+  .cmp-row {
+    all: unset; box-sizing: border-box; cursor: pointer;
+    display: grid; grid-template-columns: 64px 128px 1fr; gap: 6px 10px; align-items: center;
+    padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2);
+  }
+  .cmp-row.on { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); background: var(--surface); }
+  .cmp-row:focus-visible { outline: 2px solid var(--gold); }
+  .cmp-d, .cmp-r, .cmp-t { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 13px; }
+  .detail { margin-top: 14px; padding: 12px; border-radius: 10px; border: 1px solid var(--gold); background: var(--surface); }
+
+  .cond { margin: 0 0 10px; font-size: 13px; }
+  .cond summary { cursor: pointer; color: var(--ink-soft); }
+  .sortbar { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; margin-bottom: 8px; text-align: right; }
+  .sechead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin: 16px 0 6px; }
+  .sechead .sec { margin: 0; }
+  .wlist { display: grid; gap: 4px; }
+  .wrow { border-radius: 7px; background: var(--surface-2); padding: 5px 8px; }
+  .wrow summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; cursor: pointer; list-style: none; }
+  .wrow summary::-webkit-details-marker { display: none; }
+  .wrow .form-list { margin-top: 6px; }
+  .wshape { font-size: 12px; font-weight: 700; }
+  .yks { display: inline-flex; flex-wrap: wrap; gap: 3px; font-size: 11px; }
+  .next { display: grid; }
+  .nrow { display: grid; grid-template-columns: 44px 1fr; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--border); }
+  .nrow:last-child { border-bottom: 0; }
+  .ncell { display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: 11px; }
+  .nlines { display: grid; gap: 4px; }
+  .line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; }
+  .ld, .lr { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+  .act { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 700; color: var(--ink-soft); min-width: 30px; }
+  .act.call { color: var(--blue); }
+  .act.agari { color: var(--red); }
+  .tile.xxs { --tw: 14px; border-bottom-width: 2px; border-radius: 3px; }
+  .tile.xxs .s { display: none; }
+  .yk { font-size: 11px; }
+  .cmp-row { display: block !important; padding: 7px 10px !important; }
+  .dhead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px; }
+
+  .line.g { display: grid; grid-template-columns: 116px 64px minmax(0, 1fr) 190px; gap: 4px 0; align-items: center; }
+  .line.g.nolead { grid-template-columns: 64px minmax(0, 1fr) 190px; }
+  .line.g > span { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 5px; padding: 3px 8px; min-height: 34px; }
+  .line.g > span + span { border-left: 1px dashed var(--border); }
+  .line.g > .c-cut, .line.g > .c-res { position: relative; }
+  .line.g:not(.head) > .c-cut::before, .line.g:not(.head) > .c-res::before {
+    content: '→'; position: absolute; left: -7px; top: 50%; transform: translateY(-50%);
+    font-size: 11px; color: var(--ink-soft); background: var(--surface); line-height: 1;
+  }
+  .line.g.nolead > .c-cut::before, .line.g > .c-cut:empty::before { display: none; }
+  .cmp-row .line.g:not(.head) > span::before { background: var(--surface-2); }
+  .cmp-row.on .line.g:not(.head) > span::before { background: var(--surface); }
+  .line.g.head { font-size: 11px; color: var(--ink-soft); font-weight: 700; }
+  .line.g.head > span { min-height: 0; padding-top: 0; padding-bottom: 2px; }
+  .cmp > .line.g.head { padding: 0 10px; }
+  .nhead { padding: 0 0 2px; }
+  .nhead .ncell { font-size: 11px; color: var(--ink-soft); font-weight: 700; justify-content: flex-end; }
+  .c-act .act { min-width: 0; }
+  .c-cut .cl { display: none; }
+  .rl { font-size: 11px; font-weight: 700; color: var(--ink-soft); }
+  .c-res .tag { font-size: 10px; }
+
+  @media (max-width: 620px) {
+    .line.g, .line.g.nolead { grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; }
+    .line.g > .c-res, .line.g > .c-val { grid-column: 1 / -1; }
+    .line.g.nolead > .c-res { grid-column: auto; }
+    .line.g > span + span { border-left: 0; }
+    .line.g > span { min-height: 0; padding: 2px 0; }
+    .line.g:not(.head) > .c-cut::before, .line.g:not(.head) > .c-res::before { display: none; }
+    .line.g.head, .nhead { display: none; }
+    .c-cut .cl { display: inline; font-size: 11px; font-weight: 700; color: var(--red); }
+    .c-cut:empty { display: none !important; }
+    .line.g { padding: 4px 0; border-left: 3px solid var(--border); padding-left: 8px; }
+  }
+
+  @media (max-width: 520px) {
+    .cmp-row { grid-template-columns: 56px 1fr; }
+    .cmp-t { grid-column: 1 / -1; }
+    .form-row { grid-template-columns: 1fr; }
+    td, th { padding: 6px 4px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>清一色・混一色 待ち判定</h1>
+  <p class="lead">手牌だけを入れてください（鳴いた牌は不要）。枚数からツモ前・ツモ後と副露数を判断します。</p>
+
+  <section class="card">
+    <div class="row">
+      <span class="label">色</span>
+      <div class="seg" id="suitSeg">
+        <button data-v="m">萬子</button><button data-v="p">筒子</button><button data-v="s">索子</button>
+      </div>
+    </div>
+    <details class="cond">
+      <summary>条件 <span class="muted" id="condSum"></span></summary>
+      <div class="row" style="margin:8px 0 0">
+        <span class="label">場風</span>
+        <select id="bakaze"><option value="9">東</option><option value="10">南</option><option value="11">西</option><option value="12">北</option></select>
+        <span class="label">自風</span>
+        <select id="jikaze"><option value="9">東（親）</option><option value="10">南</option><option value="11">西</option><option value="12">北</option></select>
+        <label class="toggle"><input type="checkbox" id="riichi" /> 立直</label>
+      </div>
+    </details>
+
+    <div class="tiles palette" id="palette"></div>
+
+    <div class="hand-box"><div class="tiles" id="hand"></div><span class="count" id="handCount"></span></div>
+    <div class="msg" id="msg"></div>
+
+    <div class="row" style="margin-bottom:0">
+      <input type="text" id="textIn" placeholder="例: 1123405567東東東（0＝赤5、他の色・x＝関係ない牌）" />
+      <button class="btn" id="applyText">反映</button>
+      <button class="btn" id="clearBtn">クリア</button>
+      <button class="btn" id="backBtn">1枚戻す</button>
+    </div>
+    <div class="row" style="margin:10px 0 0">
+      <button class="btn primary" id="quizBtn">ランダム出題</button>
+      <select id="quizLevel">
+        <option value="2">待ち2種以上</option>
+        <option value="3" selected>待ち3種以上</option>
+        <option value="4">待ち4種以上</option>
+        <option value="5">待ち5種以上</option>
+      </select>
+      <span class="muted">牌をタップで追加、手牌をタップで削除。「他」は他の色など関係ない牌、赤い5は赤5</span>
+    </div>
+  </section>
+
+  <section class="card" id="resultCard">
+    <div id="result"></div>
+  </section>
+</main>
+
+<script>
+// ENGINE START
+// 牌の番号: 0-8 = 数牌の1-9, 9-15 = 東南西北白發中, 16 = 関係ない牌（他の色の牌など）
+// 手牌の配列は NA 要素。関係ない牌は面子にも対子にもならない牌として扱い、
+// 待ち・受入・ツモ候補などのループは N（= 本物の牌の種類）までしか回さない
+const N = 16;
+const JUNK = 16;
+const NA = 17;
+const HONORS = ['東', '南', '西', '北', '白', '發', '中'];
+const isSuit = (i) => i < 9;
+const label = (i) => (i < 9 ? String(i + 1) : i === JUNK ? '他' : HONORS[i - 9]);
+const keyOf = (c) => c.join('');
+const total = (c) => c.reduce((a, b) => a + b, 0);
+
+// 数牌部分(9要素)から取れる [面子数, 塔子数] の組の一覧。数牌の並びごとにメモする
+const suitMemo = new Map();
+function suitBlocks(a) {
+  const k = a.join('');
+  if (suitMemo.has(k)) return suitMemo.get(k);
+  let i = 0;
+  while (i < 9 && a[i] === 0) i++;
+  let res;
+  if (i >= 9) res = [[0, 0]];
+  else {
+    const seen = new Set();
+    res = [];
+    const take = (dm, dt, idx) => {
+      for (const x of idx) a[x]--;
+      for (const [m, t] of suitBlocks(a)) {
+        const key = (m + dm) * 32 + t + dt;
+        if (!seen.has(key)) { seen.add(key); res.push([m + dm, t + dt]); }
+      }
+      for (const x of idx) a[x]++;
+    };
+    if (a[i] >= 3) take(1, 0, [i, i, i]);
+    if (i <= 6 && a[i + 1] && a[i + 2]) take(1, 0, [i, i + 1, i + 2]);
+    if (a[i] >= 2) take(0, 1, [i, i]);
+    if (i <= 7 && a[i + 1]) take(0, 1, [i, i + 1]);
+    if (i <= 6 && a[i + 2]) take(0, 1, [i, i + 2]);
+    take(0, 0, [i]);
+  }
+  suitMemo.set(k, res);
+  return res;
+}
+
+// 面子手の向聴数（一般形）。8 - 2*面子 - 塔子(上限あり) - 雀頭
+function shantenNormal(c, melds) {
+  const need = 4 - melds;
+  const a = c.slice();
+  let best = 99;
+  for (let h = -1; h < N; h++) {
+    if (h >= 0 && a[h] < 2) continue;
+    if (h >= 0) a[h] -= 2;
+    // 字牌は刻子か対子にしかならない
+    let hm = 0, ht = 0;
+    for (let i = 9; i < N; i++) { if (a[i] >= 3) hm++; else if (a[i] === 2) ht++; }
+    let score = -1;
+    for (const [m, t] of suitBlocks(a.slice(0, 9))) {
+      const mm = Math.min(m + hm, need);
+      const sc = 2 * mm + Math.min(t + ht, need - mm);
+      if (sc > score) score = sc;
+    }
+    best = Math.min(best, 8 - 2 * melds - score - (h >= 0 ? 1 : 0));
+    if (h >= 0) a[h] += 2;
+  }
+  return best;
+}
+
+function shantenChiitoi(c, melds) {
+  if (melds > 0) return 99;
+  let pairs = 0, kinds = 0;
+  for (let i = 0; i < N; i++) { if (c[i] >= 1) kinds++; if (c[i] >= 2) pairs++; }
+  return 6 - pairs + Math.max(0, 7 - kinds);
+}
+
+// 向聴数の目安（13枚でも14枚でも使える）
+const rawMemo = new Map();
+function shantenRaw(c, melds) {
+  const k = melds + ':' + keyOf(c);
+  let s = rawMemo.get(k);
+  if (s === undefined) {
+    s = Math.min(shantenNormal(c, melds), shantenChiitoi(c, melds));
+    rawMemo.set(k, s);
+  }
+  return s;
+}
+
+function setsOnly(a) {
+  let i = 0;
+  while (i < N && a[i] === 0) i++;
+  if (i >= N) return true;
+  if (a[i] >= 3) { a[i] -= 3; const ok = setsOnly(a); a[i] += 3; if (ok) return true; }
+  if (isSuit(i) && i <= 6 && a[i + 1] && a[i + 2]) {
+    a[i]--; a[i + 1]--; a[i + 2]--; const ok = setsOnly(a); a[i]++; a[i + 1]++; a[i + 2]++;
+    if (ok) return true;
+  }
+  return false;
+}
+
+function isChiitoi(c, melds) {
+  if (melds > 0 || c[JUNK]) return false;
+  let pairs = 0;
+  for (let i = 0; i < N; i++) { if (c[i] === 2) pairs++; else if (c[i] !== 0) return false; }
+  return pairs === 7;
+}
+
+function isComplete(c, melds) {
+  if (total(c) !== 14 - 3 * melds || c[JUNK]) return false;
+  if (isChiitoi(c, melds)) return true;
+  const a = c.slice();
+  for (let h = 0; h < N; h++) {
+    if (a[h] < 2) continue;
+    a[h] -= 2;
+    const ok = setsOnly(a);
+    a[h] += 2;
+    if (ok) return true;
+  }
+  return false;
+}
+
+const waitsMemo = new Map();
+function waitsOf(c, melds) {
+  const k = melds + ':' + keyOf(c);
+  if (waitsMemo.has(k)) return waitsMemo.get(k);
+  const res = [];
+  const a = c.slice();
+  for (let t = 0; t < N; t++) {
+    if (a[t] >= 4) continue;
+    a[t]++;
+    if (isComplete(a, melds)) res.push(t);
+    a[t]--;
+  }
+  waitsMemo.set(k, res);
+  return res;
+}
+
+// 13枚(副露分を除く)の正確な向聴数。形式テンパイ(5枚目待ち)は1向聴扱い
+const shantenMemo = new Map();
+function shanten13(c, melds) {
+  const k = melds + ':' + keyOf(c);
+  if (shantenMemo.has(k)) return shantenMemo.get(k);
+  let s = shantenRaw(c, melds);
+  if (s <= 0) s = waitsOf(c, melds).length ? 0 : 1;
+  shantenMemo.set(k, s);
+  return s;
+}
+
+// 14枚相当の手 a から1枚切って本当にテンパイ（実際の待ちあり）にできるか
+function canTenpai(a, melds) {
+  for (let d = 0; d < a.length; d++) {
+    if (!a[d]) continue;
+    a[d]--;
+    const ok = shanten13(a, melds) === 0;
+    a[d]++;
+    if (ok) return true;
+  }
+  return false;
+}
+
+// 有効牌: 引くと向聴数が下がる牌
+function ukeireOf(c, melds, s) {
+  if (s === 0) return waitsOf(c, melds);
+  const res = [];
+  const a = c.slice();
+  for (let t = 0; t < N; t++) {
+    if (a[t] >= 4) continue;
+    a[t]++;
+    if (shantenRaw(a, melds) < s && (s > 1 || canTenpai(a, melds))) res.push(t);
+    a[t]--;
+  }
+  return res;
+}
+
+// 和了形の分解一覧 [{head, sets:[[i,j,k],...], chiitoi}]
+function decompositions(c, melds) {
+  const out = [];
+  if (isChiitoi(c, melds)) {
+    const pairs = [];
+    for (let i = 0; i < N; i++) if (c[i] === 2) pairs.push(i);
+    out.push({ chiitoi: true, pairs });
+  }
+  const a = c.slice();
+  function rec(sets) {
+    let i = 0;
+    while (i < N && a[i] === 0) i++;
+    if (i >= N) { out.push({ head: rec.head, sets: sets.slice() }); return; }
+    if (a[i] >= 3) { a[i] -= 3; sets.push([i, i, i]); rec(sets); sets.pop(); a[i] += 3; }
+    if (isSuit(i) && i <= 6 && a[i + 1] && a[i + 2]) {
+      a[i]--; a[i + 1]--; a[i + 2]--; sets.push([i, i + 1, i + 2]); rec(sets); sets.pop();
+      a[i]++; a[i + 1]++; a[i + 2]++;
+    }
+  }
+  for (let h = 0; h < N; h++) {
+    if (a[h] < 2) continue;
+    a[h] -= 2; rec.head = h; rec([]); a[h] += 2;
+  }
+  return out;
+}
+
+function shapeOf(block, t) {
+  if (block.length === 2) return '単騎';
+  if (block[0] === block[1]) return 'シャンポン';
+  const x = block[0];
+  if (t === x + 1) return 'カンチャン';
+  if ((t === x + 2 && x === 0) || (t === x && x === 6)) return 'ペンチャン';
+  return '両面';
+}
+
+// テンパイ形 c(13枚) が t で和了るときの「待ちの読み方」一覧
+function waitForms(c, melds, t) {
+  const a = c.slice(); a[t]++;
+  const seen = new Set();
+  const forms = [];
+  for (const d of decompositions(a, melds)) {
+    if (d.chiitoi) {
+      const rest = d.pairs.filter((p) => p !== t).map((p) => [p, p]);
+      const f = { rest, part: [t], shape: '単騎（七対子）' };
+      const k = 'c' + JSON.stringify(f);
+      if (!seen.has(k)) { seen.add(k); forms.push(f); }
+      continue;
+    }
+    const blocks = [[d.head, d.head], ...d.sets];
+    blocks.forEach((b, bi) => {
+      if (!b.includes(t)) return;
+      const part = b.slice(); part.splice(part.indexOf(t), 1);
+      const rest = blocks.filter((_, j) => j !== bi).map((x) => x.slice()).sort((p, q) => p[0] - q[0] || p.length - q.length || p[1] - q[1]);
+      const shape = shapeOf(b, t);
+      const k = JSON.stringify([rest, part, shape]);
+      if (!seen.has(k)) { seen.add(k); forms.push({ rest, part, shape }); }
+    });
+  }
+  return forms;
+}
+
+// 13枚(副露分を除く)の手に1枚ツモったときの最善打牌一覧。mv = 副露牌の枚数
+function analyzeDraw(c, k, t, mv) {
+  const a = c.slice(); a[t]++;
+  if (isComplete(a, k)) return { agari: true };
+  const opts = discardOptions(a, k, mv, []);
+  const best = Math.min(...opts.map((o) => o.shanten));
+  return { agari: false, best, opts: opts.filter((o) => o.shanten === best) };
+}
+
+// 打牌候補（ban = 食い替えで切れない牌）。向聴数→受入枚数の順に並べる
+function discardOptions(a, k, mv, ban) {
+  const opts = [];
+  for (let d = 0; d < a.length; d++) {
+    if (!a[d] || ban.includes(d)) continue;
+    a[d]--;
+    const s = shanten13(a, k);
+    const tiles = ukeireOf(a, k, s);
+    opts.push({ discard: d, shanten: s, tiles, count: remainAfter(a, tiles, d, mv), hand: a.slice() });
+    a[d]++;
+  }
+  opts.sort((p, q) => p.shanten - q.shanten || q.count - p.count || q.tiles.length - p.tiles.length);
+  return opts;
+}
+
+// 打牌後の手 a の残り枚数（副露牌・切った牌 d は見えているので除く）
+const remainAfter = (a, tiles, d, mv) => tiles.reduce((x, t) => x + Math.max(0, 4 - a[t] - mv[t] - (t === d ? 1 : 0)), 0);
+
+// ---- 副露 ----
+// meld: { type: 'chi' | 'pon' | 'minkan' | 'ankan', t }  (chi の t は一番小さい牌)
+// 手牌の枚数から分かる「中身の分からない副露」は { type: 'open' }
+const meldTiles = (m) => (m.type === 'open' ? [] : m.type === 'chi' ? [m.t, m.t + 1, m.t + 2] : m.type === 'pon' ? [m.t, m.t, m.t] : [m.t, m.t, m.t, m.t]);
+function meldCounts(melds) {
+  const v = new Array(N).fill(0);
+  for (const m of melds) for (const x of meldTiles(m)) v[x]++;
+  return v;
+}
+const isMenzen = (melds) => melds.every((m) => m.type === 'ankan');
+
+// 13枚(ツモ前)の手で、他家の打牌を鳴いたときの結果一覧
+function analyzeCalls(c, melds, allowed) {
+  const k = melds.length;
+  if (k >= 4) return [];
+  const mv = meldCounts(melds);
+  const out = [];
+  for (let t = 0; t < N; t++) {
+    if (!allowed(t) || c[t] + mv[t] >= 4) continue;
+    const variants = [];
+    if (c[t] >= 2) variants.push({ type: 'pon', t, use: [t, t], ban: [t] });
+    if (isSuit(t)) {
+      for (const lo of [t - 2, t - 1, t]) {
+        if (lo < 0 || lo + 2 > 8) continue;
+        const use = [lo, lo + 1, lo + 2].filter((x) => x !== t);
+        if (!use.every((x) => c[x] >= 1)) continue;
+        const ban = [t];
+        if (lo === t && t + 3 <= 8) ban.push(t + 3);
+        if (lo + 2 === t && t - 3 >= 0) ban.push(t - 3);
+        variants.push({ type: 'chi', t: lo, use, ban });
+      }
+    }
+    for (const v of variants) {
+      const a = c.slice();
+      for (const x of v.use) a[x]--;
+      const newMelds = [...melds, { type: v.type, t: v.t }];
+      const opts = discardOptions(a, k + 1, meldCounts(newMelds), v.ban);
+      if (!opts.length) continue;
+      const best = opts[0].shanten;
+      out.push({ called: t, meld: { type: v.type, t: v.t }, use: v.use, newMelds, best, opts: opts.filter((o) => o.shanten === best) });
+    }
+  }
+  return out;
+}
+
+// ---- 役・符・点数 ----
+// rules: { bakaze, jikaze (9-12), riichi, suit ('m'|'p'|'s'), aka (赤5を持っているか) }
+const isYao = (i) => i >= 9 || i === 0 || i === 8;
+const GREEN = new Set([1, 2, 3, 5, 7, 14]);
+
+// 和了形 full (手牌14-3k枚) を win で和了ったときの解釈一覧
+function interpretations(full, k, win) {
+  const out = [];
+  const seen = new Set();
+  for (const d of decompositions(full, k)) {
+    if (d.chiitoi) { out.push({ chiitoi: true, pairs: d.pairs, shape: '単騎' }); continue; }
+    const blocks = [[d.head, d.head], ...d.sets];
+    blocks.forEach((b, bi) => {
+      if (!b.includes(win)) return;
+      const key = JSON.stringify([d.head, d.sets, b, bi === 0]);
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push({ head: d.head, sets: d.sets, winIdx: bi - 1, shape: shapeOf(b, win) });
+    });
+  }
+  return out;
+}
+
+function scoreInterp(it, full, melds, win, tsumo, rules) {
+  const menzen = isMenzen(melds);
+  const all = full.slice();
+  for (const m of melds) for (const x of meldTiles(m)) all[x]++;
+  const hasHonor = all.slice(9, N).some(Boolean);
+  const noSuit = all.slice(0, 9).every((x) => !x);
+  const allYao = all.slice(0, N).every((x, i) => !x || isYao(i));
+  const tanyao = all.every((x, i) => !x || (i >= 1 && i <= 7));
+  const green = rules.suit === 's' && all.every((x, i) => !x || GREEN.has(i));
+  const yaku = [];
+  const yakuman = [];
+  const add = (name, han) => yaku.push([name, han]);
+  const windName = (t) => HONORS[t - 9];
+  const yakuhaiOf = (t) => (t >= 13 ? 1 : 0) + (t === rules.bakaze ? 1 : 0) + (t === rules.jikaze ? 1 : 0);
+  const flush = () => { if (!noSuit) add(hasHonor ? '混一色' : '清一色', hasHonor ? (menzen ? 3 : 2) : (menzen ? 6 : 5)); };
+  const menzenYaku = () => {
+    if (menzen && rules.riichi) add('立直', 1);
+    if (menzen && tsumo) add('門前清自摸和', 1);
+  };
+  let fu;
+
+  if (it.chiitoi) {
+    if (noSuit) yakuman.push('字一色');
+    if (green) yakuman.push('緑一色');
+    menzenYaku();
+    add('七対子', 2);
+    if (tanyao) add('断幺九', 1);
+    if (allYao) add('混老頭', 2);
+    flush();
+    fu = 25;
+  } else {
+    const sets = it.sets.map((s, i) => ({
+      kind: s[0] === s[1] ? 'k' : 's', t: s[0], kan: false, called: false,
+      concealed: !(s[0] === s[1] && !tsumo && i === it.winIdx),
+    }));
+    for (const m of melds) {
+      if (m.type === 'open') continue;
+      sets.push({ kind: m.type === 'chi' ? 's' : 'k', t: m.t, kan: m.type.endsWith('kan'), called: m.type !== 'ankan', concealed: m.type === 'ankan' });
+    }
+    const head = it.head;
+    const kout = sets.filter((s) => s.kind === 'k');
+    const shun = sets.filter((s) => s.kind === 's');
+    const anko = kout.filter((s) => s.concealed).length;
+    const kans = sets.filter((s) => s.kan).length;
+    const dragonK = kout.filter((s) => s.t >= 13).length;
+    const windK = kout.filter((s) => s.t >= 9 && s.t <= 12).length;
+
+    if (anko === 4) yakuman.push(it.shape === '単騎' ? '四暗刻単騎' : '四暗刻');
+    if (dragonK === 3) yakuman.push('大三元');
+    if (windK === 4) yakuman.push('大四喜');
+    else if (windK === 3 && head >= 9 && head <= 12) yakuman.push('小四喜');
+    if (noSuit) yakuman.push('字一色');
+    if (green) yakuman.push('緑一色');
+    if (kans === 4) yakuman.push('四槓子');
+    if (menzen && melds.length === 0 && !hasHonor && all[0] >= 3 && all[8] >= 3 && all.slice(1, 8).every((x) => x >= 1)) {
+      const before = all.slice(); before[win]--;
+      const pure = before[0] === 3 && before[8] === 3 && before.slice(1, 8).every((x) => x === 1);
+      yakuman.push(pure ? '純正九蓮宝燈' : '九蓮宝燈');
+    }
+
+    const pinfu = menzen && melds.length === 0 && shun.length === 4 && yakuhaiOf(head) === 0 && it.shape === '両面';
+    menzenYaku();
+    if (pinfu) add('平和', 1);
+    if (tanyao) add('断幺九', 1);
+    if (menzen) {
+      const cnt = {};
+      for (const s of shun) if (!s.called) cnt[s.t] = (cnt[s.t] || 0) + 1;
+      const pk = Object.values(cnt).reduce((x, n) => x + Math.floor(n / 2), 0);
+      if (pk >= 2) add('二盃口', 3);
+      else if (pk === 1) add('一盃口', 1);
+    }
+    for (const s of kout) {
+      if (s.t >= 13) add(`役牌 ${HONORS[s.t - 9]}`, 1);
+      if (s.t === rules.bakaze) add(`場風 ${windName(s.t)}`, 1);
+      if (s.t === rules.jikaze) add(`自風 ${windName(s.t)}`, 1);
+    }
+    const starts = new Set(shun.map((s) => s.t));
+    if (starts.has(0) && starts.has(3) && starts.has(6)) add('一気通貫', menzen ? 2 : 1);
+    const blocksYao = isYao(head) && sets.every((s) => (s.kind === 'k' ? isYao(s.t) : s.t === 0 || s.t === 6));
+    if (blocksYao && shun.length) add(hasHonor ? '混全帯幺九' : '純全帯幺九', hasHonor ? (menzen ? 2 : 1) : (menzen ? 3 : 2));
+    else if (allYao) add('混老頭', 2);
+    if (kout.length === 4) add('対々和', 2);
+    if (anko === 3) add('三暗刻', 2);
+    if (kans === 3) add('三槓子', 2);
+    if (dragonK === 2 && head >= 13) add('小三元', 2);
+    flush();
+
+    // 符
+    if (pinfu) fu = tsumo ? 20 : 30;
+    else {
+      fu = 20;
+      if (menzen && !tsumo) fu += 10;
+      if (tsumo) fu += 2;
+      for (const s of kout) {
+        let f = isYao(s.t) ? 4 : 2;
+        if (s.concealed) f *= 2;
+        if (s.kan) f *= 4;
+        fu += f;
+      }
+      if (head >= 13) fu += 2;
+      if (head === rules.bakaze) fu += 2;
+      if (head === rules.jikaze) fu += 2;
+      if (it.shape !== '両面' && it.shape !== 'シャンポン') fu += 2;
+      if (fu === 20) fu = 30;
+      fu = Math.ceil(fu / 10) * 10;
+    }
+  }
+
+  // 赤5: 手牌か副露に5が残っていれば赤5も残っている（5を切るときは黒5から切る）とみなす
+  if (rules.aka && all[4] > 0) add('赤ドラ', 1);
+  if (yakuman.length) return pointsOf({ yaku: yakuman.map((n) => [n, '役満']), yakuman: yakuman.length, han: 0, fu: 0 }, tsumo, rules);
+  const han = yaku.reduce((x, y) => x + y[1], 0);
+  return pointsOf({ yaku, yakuman: 0, han, fu }, tsumo, rules);
+}
+
+const ceil100 = (x) => Math.ceil(x / 100) * 100;
+function pointsOf(r, tsumo, rules) {
+  const oya = rules.jikaze === 9;
+  let base, rank = '';
+  if (r.yakuman) { base = 8000 * r.yakuman; rank = r.yakuman > 1 ? `${r.yakuman}倍役満` : '役満'; }
+  else if (r.han >= 13) { base = 8000; rank = '数え役満'; }
+  else if (r.han >= 11) { base = 6000; rank = '三倍満'; }
+  else if (r.han >= 8) { base = 4000; rank = '倍満'; }
+  else if (r.han >= 6) { base = 3000; rank = '跳満'; }
+  else if (r.han >= 5) { base = 2000; rank = '満貫'; }
+  else {
+    base = r.fu * 2 ** (r.han + 2);
+    if (base >= 2000) { base = 2000; rank = '満貫'; }
+  }
+  let points, text;
+  if (!tsumo) { points = ceil100(base * (oya ? 6 : 4)); text = `${points.toLocaleString()}`; }
+  else if (oya) { const p = ceil100(base * 2); points = p * 3; text = `${p.toLocaleString()}オール`; }
+  else { const c = ceil100(base), o = ceil100(base * 2); points = c * 2 + o; text = `${c.toLocaleString()}/${o.toLocaleString()}`; }
+  const hv = r.yakuman ? 13 * r.yakuman : r.han;
+  // 比較用: 翻数（役満は13翻×倍数）→点数
+  return { ...r, rank, points, text, hv, key: hv * 1e6 + points };
+}
+
+// 13枚(ツモ前)の手 c が win で和了ったときの最高打点
+function scoreWin(c, melds, win, tsumo, rules) {
+  const full = c.slice(); full[win]++;
+  let best = null;
+  for (const it of interpretations(full, melds.length, win)) {
+    const r = scoreInterp(it, full, melds, win, tsumo, rules);
+    if (!best || r.key > best.key) best = { ...r, shape: it.shape };
+  }
+  return best;
+}
+
+// テンパイ形のロン打点の幅
+function ronRange(c, melds, waits, rules) {
+  let min = null, max = null;
+  for (const t of waits) {
+    const r = scoreWin(c, melds, t, false, rules);
+    if (!r) continue;
+    if (!min || r.points < min.points) min = r;
+    if (!max || r.points > max.points) max = r;
+  }
+  return { min, max };
+}
+
+// 打牌候補 o（打牌後の手 o.hand）の打点の目安。
+// テンパイ: ロン最高点。1シャンテン: 次のツモでテンパイしたときのロン最高点（見込み）
+const meldKey = (melds) => melds.map((m) => m.type[0] + (m.t ?? '')).join('');
+const valueMemo = new Map();
+function optionValue(o, melds, rules) {
+  if (o.shanten > 1) return null;
+  const key = [meldKey(melds), keyOf(o.hand), rules.bakaze, rules.jikaze, rules.riichi, rules.suit, rules.aka].join(':');
+  if (valueMemo.has(key)) return valueMemo.get(key);
+  let best = null;
+  if (o.shanten === 0) {
+    for (const t of o.tiles) {
+      const r = scoreWin(o.hand, melds, t, false, rules);
+      if (r && (!best || r.key > best.key)) best = r;
+    }
+  } else {
+    const k = melds.length;
+    const mv = meldCounts(melds);
+    for (const x of o.tiles) {
+      const r = analyzeDraw(o.hand, k, x, mv);
+      if (r.agari || r.best !== 0) continue;
+      for (const op of r.opts) {
+        const v = optionValue(op, melds, rules);
+        if (v && (!best || v.key > best.key)) best = v;
+      }
+    }
+    if (best) best = { ...best, estimate: true };
+  }
+  valueMemo.set(key, best);
+  return best;
+}
+
+// ランダム出題: 待ちが minKinds 種以上のテンパイ形を作る
+function randomTenpai(mode, minKinds) {
+  for (let tries = 0; tries < 20000; tries++) {
+    const c = new Array(NA).fill(0);
+    let n = 0;
+    if (mode === 'hon') {
+      const k = Math.random() < 0.5 ? 1 : 2;
+      const hs = [9, 10, 11, 12, 13, 14, 15].sort(() => Math.random() - 0.5).slice(0, k);
+      for (const h of hs) { const m = Math.random() < 0.5 ? 2 : 3; c[h] = m; n += m; }
+    }
+    while (n < 13) {
+      const i = Math.floor(Math.random() * 9);
+      if (c[i] < 4) { c[i]++; n++; }
+    }
+    if (shantenRaw(c, 0) !== 0) continue;
+    const w = waitsOf(c, 0);
+    if (w.length >= minKinds) return c;
+  }
+  return null;
+}
+// ENGINE END
+
+if (typeof document !== 'undefined') {
+  const SUIT_CH = { m: '萬', p: '筒', s: '索' };
+  const MELD_NAME = { pon: 'ポン', chi: 'チー', minkan: '明槓', ankan: '暗槓' };
+  const WINDS = ['東', '南', '西', '北'];
+  const state = {
+    suit: 'm',
+    hand: new Array(NA).fill(0), order: [],
+    bakaze: 9, jikaze: 10, riichi: false, aka: false,
+    quiz: false, showAll: false, sel: null, sort: 'count',
+  };
+
+  const $ = (id) => document.getElementById(id);
+  // 手牌の枚数から副露数とツモ前/後を決める（13枚=門前ツモ前、11枚=1副露ツモ後 など）
+  const phase = () => { const r = total(state.hand) % 3; return r === 1 ? 'before' : r === 2 ? 'after' : null; };
+  const K = () => { const n = total(state.hand); return Math.max(0, Math.floor((14 - n) / 3)); };
+  const maxTiles = () => 14;
+  Object.defineProperty(state, 'melds', { get: () => Array.from({ length: K() }, () => ({ type: 'open' })) });
+  const allowed = () => true;
+  const rules = () => ({ bakaze: state.bakaze, jikaze: state.jikaze, riichi: state.riichi, suit: state.suit, aka: state.aka && state.hand[4] > 0 });
+  const visible = () => state.hand.slice();
+
+  function tileHTML(i, cls = '') {
+    if (i === JUNK) return `<span class="tile junk ${cls}"><span class="n">他</span></span>`;
+    if (isSuit(i)) {
+      return `<span class="tile ${state.suit} ${cls}"><span class="n">${i + 1}</span><span class="s">${SUIT_CH[state.suit]}</span></span>`;
+    }
+    const extra = { 13: 'haku', 14: 'hatsu', 15: 'chun' }[i] || '';
+    const face = i === 13 ? '&nbsp;' : HONORS[i - 9];
+    return `<span class="tile z ${extra} ${cls}"><span class="n">${face}</span></span>`;
+  }
+  const tilesHTML = (list, cls = 'xs') => `<span class="tiles inl">${list.map((t) => tileHTML(t, cls)).join('')}</span>`;
+  const blkText = (b) => b.map(label).join('');
+  const shantenText = (s) => (s === 0 ? 'テンパイ' : `${s}シャンテン`);
+  const yakuText = (r) => r.yaku.map(([n, h]) => `<span class="yk">${n}${h === '役満' ? '' : `<b>${h}</b>`}</span>`).join('');
+
+
+  function flash(text) { $('msg').textContent = text; clearTimeout(flash.t); flash.t = setTimeout(() => ($('msg').textContent = ''), 2500); }
+  function changed() { state.quiz = false; state.sel = null; update(); }
+
+  // 赤5は手牌の5のうち1枚。5が4枚そろったら必ず1枚は赤
+  function normalizeAka() {
+    if (state.hand[4] === 0) state.aka = false;
+    if (state.hand[4] === 4) state.aka = true;
+  }
+
+  function onPalette(key) {
+    const i = key === 'aka' ? 4 : Number(key);
+    if (total(state.hand) >= maxTiles()) return flash(`手牌は最大${maxTiles()}枚です`);
+    if (i !== JUNK && state.hand[i] >= 4) return flash('同じ牌は4枚までです');
+    if (key === 'aka') {
+      if (state.aka) return flash('赤5は1枚だけです');
+      state.aka = true;
+    }
+    state.hand[i]++; state.order.push(key === 'aka' ? 'aka' : i);
+    changed();
+  }
+
+  // 例: 1112345678999 / 1123455567東東東 / 1234567m 5p 東 / 他・x = 関係ない牌 / 0 = 赤5
+  // 最初に出てきた色が本命の色。別の色の数字は関係ない牌として入れる
+  function parseText(str) {
+    const c = new Array(NA).fill(0);
+    const honorMap = { '東': 9, '南': 10, '西': 11, '北': 12, '白': 13, '發': 14, '発': 14, '中': 15, '他': JUNK, 'x': JUNK, 'X': JUNK };
+    let buf = [];
+    let suit = null;
+    let aka = false;
+    const flush = (kind) => {
+      for (const d of buf) {
+        if (kind === 'z') { if (d >= 1 && d <= 7) c[8 + d]++; else c[JUNK]++; }
+        else if (kind === 'junk') c[JUNK]++;
+        else if (d === 0) { c[4]++; aka = true; }
+        else if (d >= 1 && d <= 9) c[d - 1]++;
+      }
+      buf = [];
+    };
+    for (const ch of str.normalize('NFKC')) {
+      if (/[0-9]/.test(ch)) buf.push(Number(ch));
+      else if (ch === 'z') flush('z');
+      else if ('mps'.includes(ch)) {
+        if (!suit) suit = ch;
+        flush(ch === suit ? 'suit' : 'junk');
+      } else if (honorMap[ch] !== undefined) c[honorMap[ch]]++;
+    }
+    flush('suit');
+    return { c, suit, aka };
+  }
+
+  function renderControls() {
+    for (const b of $('suitSeg').children) b.classList.toggle('on', b.dataset.v === state.suit);
+    $('bakaze').value = String(state.bakaze);
+    $('jikaze').value = String(state.jikaze);
+    $('riichi').checked = state.riichi;
+    $('riichi').disabled = K() > 0;
+    $('condSum').textContent = `${WINDS[state.bakaze - 9]}場・${WINDS[state.jikaze - 9]}家${state.jikaze === 9 ? '（親）' : ''}${state.riichi && K() === 0 ? '・立直' : ''}`;
+    const v = visible();
+    const pal = [];
+    for (let i = 0; i < NA; i++) {
+      if (i === JUNK) pal.push('<span class="pal-sep"></span>');
+      pal.push(`<button class="tbtn" data-add="${i}">${tileHTML(i, i !== JUNK && v[i] >= 4 ? 'used' : '')}</button>`);
+      if (i === 4) pal.push(`<button class="tbtn" data-add="aka" title="赤5">${tileHTML(4, 'aka' + (state.aka || v[4] >= 4 ? ' used' : ''))}</button>`);
+    }
+    $('palette').innerHTML = pal.join('');
+    const list = [];
+    for (let i = 0; i < NA; i++) for (let k = 0; k < state.hand[i]; k++) list.push(i);
+    let redShown = false;
+    $('hand').innerHTML = list.length
+      ? list.map((t) => {
+        const red = t === 4 && state.aka && !redShown;
+        if (red) redShown = true;
+        return `<button class="tbtn" data-del="${t}" ${red ? 'data-aka="1"' : ''}>${tileHTML(t, red ? 'aka' : '')}</button>`;
+      }).join('')
+      : '<span class="empty">上の牌、または文字入力で手牌を入れてください</span>';
+    const n = total(state.hand);
+    const ph = phase();
+    $('handCount').textContent = `${n}枚` + (ph ? `・${K() ? K() + '副露・' : ''}${ph === 'before' ? 'ツモ前' : 'ツモ後'}` : '');
+  }
+
+  // テンパイしていない手の確定役
+  function fixedYaku(c) {
+    const melds = state.melds;
+    const all = visible();
+    const menzen = isMenzen(melds);
+    const out = [];
+    const hasHonor = all.slice(9, N).some(Boolean);
+    if (all.slice(0, 9).some(Boolean)) out.push(hasHonor ? `混一色 ${menzen ? 3 : 2}翻` : `清一色 ${menzen ? 6 : 5}翻`);
+    for (const m of melds) {
+      if (m.type === 'chi' || m.type === 'open') continue;
+      const n = (m.t >= 13 ? 1 : 0) + (m.t === state.bakaze ? 1 : 0) + (m.t === state.jikaze ? 1 : 0);
+      if (n) out.push(`${HONORS[m.t - 9]}（副露）${n}翻`);
+    }
+    for (let t = 9; t < N; t++) {
+      if (c[t] < 3) continue;
+      const n = (t >= 13 ? 1 : 0) + (t === state.bakaze ? 1 : 0) + (t === state.jikaze ? 1 : 0);
+      if (n) out.push(`${HONORS[t - 9]}（暗刻）${n}翻`);
+    }
+    if (menzen && state.riichi) out.push('立直 1翻');
+    if (state.aka && c[4] > 0) out.push('赤ドラ 1翻');
+    return out;
+  }
+
+  const SHORT = { '赤ドラ': '赤', '門前清自摸和': 'ツモ', '一気通貫': '一通', '断幺九': 'タンヤオ', '混全帯幺九': 'チャンタ', '純全帯幺九': '純チャン', '一盃口': '一盃口', '二盃口': '二盃口' };
+  const shortName = (n) => SHORT[n] || n;
+  // 清一色・混一色以外でつく役（ついた役が分かるように）
+  const extraYaku = (r) => r.yaku.filter(([n]) => n !== '清一色' && n !== '混一色').map(([n]) => `<span class="yk">${shortName(n)}</span>`).join('');
+  const hanText = (r) => (r.yakuman ? r.rank : `${r.han}翻`);
+  // ロンとツモで翻数が違うときだけツモも書く
+  const ronTsumo = (ron, ts) => `<span class="val">ロン ${hanText(ron)}</span>` + (hanText(ron) !== hanText(ts) ? `<span class="muted">ツモ ${hanText(ts)}</span>` : '');
+
+  // 並び順: 受入順 = シャンテン→受入枚数→打点、打点順 = シャンテン→打点→受入枚数
+  function sortOpts(opts, melds) {
+    for (const o of opts) if (o.value === undefined) o.value = optionValue(o, melds, rules());
+    const v = (o) => (o.value ? o.value.key : -1);
+    return opts.slice().sort((p, q) => p.shanten - q.shanten
+      || (state.sort === 'value' ? v(q) - v(p) || q.count - p.count : q.count - p.count || v(q) - v(p)));
+  }
+
+  // 打牌候補1行: 打X → 結果 ＋ 打点
+  // 1行 = [引く・鳴く] → [切る] → [その後の待ち・受入] [打点]
+  // lead が無い（何を切るかの比較）ときは「切る」から始まる
+  function optLine(o, melds, lead = null) {
+    const res = o.shanten === 0
+      ? `<span class="tag tenpai">テンパイ</span><span class="rl">待ち</span>${tilesHTML(o.tiles)}<span class="num">${o.count}枚</span>`
+      : `<span class="tag same">${shantenText(o.shanten)}</span><span class="rl">受入</span>${tilesHTML(o.tiles)}<span class="num">${o.count}枚</span>`;
+    const v = o.value;
+    const val = v ? `<span class="val">${v.estimate ? '見込' : 'ロン'} ${hanText(v)}</span>${extraYaku(v)}` : '<span class="muted">—</span>';
+    return `<div class="line g ${lead === null ? 'nolead' : ''}">${lead === null ? '' : `<span class="c-act">${lead}</span>`}`
+      + `<span class="c-cut"><span class="cl">切る</span>${tileHTML(o.discard, 'sm')}</span>`
+      + `<span class="c-res">${res}</span><span class="c-val">${val}</span></div>`;
+  }
+  const actHTML = (name, tiles, cls = '') => `<span class="act ${cls}">${name}</span><span class="tiles inl">${tiles.map((q) => tileHTML(q, 'xs')).join('')}</span>`;
+  const lineHead = (lead) => `<div class="line g head ${lead ? '' : 'nolead'}">${lead ? '<span>引く・鳴く</span>' : ''}<span>切る</span><span>その後の待ち・受入</span><span>翻数・つく役</span></div>`;
+
+  // テンパイ時: 待ちごとの形と打点
+  function renderWaits(c, waits) {
+    const melds = state.melds;
+    const v = visible();
+    return `<div class="wlist">${waits.map((t) => {
+      const forms = waitForms(c, K(), t);
+      const shapes = [...new Set(forms.map((f) => f.shape.replace('（七対子）', '')))].join('・');
+      const ron = scoreWin(c, melds, t, false, rules());
+      const tsumo = scoreWin(c, melds, t, true, rules());
+      const detail = forms.map((f) =>
+        `<div>${f.rest.map((b) => `<span class="blk">${blkText(b)}</span>`).join('')}<span class="blk waitpart">${blkText(f.part)}</span><span class="wtype">${f.shape}</span></div>`
+      ).join('');
+      return `<details class="wrow"><summary>
+          ${tileHTML(t, 'sm')}<span class="muted">残${Math.max(0, 4 - v[t])}</span>
+          <span class="wshape">${shapes}</span>
+          ${ronTsumo(ron, tsumo)}
+          <span class="yks">${ron.yaku.map(([n, h]) => `<span class="yk">${shortName(n)}${h === '役満' ? '' : h}</span>`).join('')}</span>
+        </summary><div class="form-list">${detail}</div></details>`;
+    }).join('')}</div>`;
+  }
+
+  // 次に来る牌ごとの結果（ツモ・ポン・チー・ロンをまとめて）
+  function renderNext(c, s, curCount) {
+    const melds = state.melds;
+    const k = K();
+    const mv = meldCounts(melds);
+    const v = visible();
+    const waits = s === 0 ? waitsOf(c, k) : [];
+    const calls = k < 4 ? analyzeCalls(c, melds, allowed) : [];
+    const curValue = s === 0 ? optionValue({ shanten: 0, hand: c, tiles: waits }, melds, rules()) : null;
+    const rows = [];
+    for (let t = 0; t < N; t++) {
+      if (!allowed(t) || 4 - v[t] <= 0) continue;
+      const lines = [];
+      let score = null; // 行の並び替え用 [シャンテン, 受入, 打点]
+      const bump = (sh, cnt, val) => {
+        const key = state.sort === 'value' ? [sh, -val, -cnt] : [sh, -cnt, -val];
+        if (!score || key.some((x, i) => x !== score[i] && (x < score[i]) && key.slice(0, i).every((y, j) => y === score[j]))) score = key;
+      };
+      if (waits.includes(t)) {
+        const ron = scoreWin(c, melds, t, false, rules());
+        const ts = scoreWin(c, melds, t, true, rules());
+        lines.push(`<div class="line g"><span class="c-act">${actHTML('ツモ・ロン', [t], 'agari')}</span><span class="c-cut"></span>`
+          + `<span class="c-res"><span class="tag agari">和了</span></span><span class="c-val">${ronTsumo(ron, ts)}${extraYaku(ron)}</span></div>`);
+        bump(-1, 0, ts.key);
+      } else {
+        const r = analyzeDraw(c, k, t, mv);
+        const o = sortOpts(r.opts, melds)[0];
+        const better = r.best < s || (s === 0 && (o.count > curCount || (o.value && curValue && o.value.hv > curValue.hv)));
+        if (better || state.showAll) {
+          lines.push(optLine(o, melds, actHTML('ツモ', [t])));
+          bump(o.shanten, o.count, o.value ? o.value.key : 0);
+        }
+        for (const x of calls.filter((x) => x.called === t)) x.top = sortOpts(x.opts, x.newMelds)[0];
+        const byType = {};
+        for (const x of calls.filter((x) => x.called === t)) {
+          const o2 = x.top;
+          const good = x.best < s || (s === 0 && o2.count > curCount);
+          if (!good && !state.showAll) continue;
+          const cur = byType[x.meld.type];
+          const better2 = !cur || o2.shanten < cur.top.shanten
+            || (o2.shanten === cur.top.shanten && (state.sort === 'value' ? (o2.value?.key || 0) > (cur.top.value?.key || 0) : o2.count > cur.top.count));
+          if (better2) byType[x.meld.type] = x;
+        }
+        for (const type of ['pon', 'chi']) {
+          const x = byType[type];
+          if (!x) continue;
+          lines.push(optLine(x.top, x.newMelds, actHTML(MELD_NAME[type], meldTiles(x.meld), 'call')));
+          bump(x.top.shanten, x.top.count, x.top.value ? x.top.value.key : 0);
+        }
+      }
+      if (lines.length) rows.push({ t, lines, score });
+    }
+    rows.sort((p, q) => { for (let i = 0; i < 3; i++) if (p.score[i] !== q.score[i]) return p.score[i] - q.score[i]; return p.t - q.t; });
+    let html = `<div class="sechead"><h3 class="sec">次の牌でどうなるか</h3>
+      <label class="toggle"><input type="checkbox" data-toggle="showAll" ${state.showAll ? 'checked' : ''}/> 変化なしも表示</label></div>`;
+    if (!rows.length) return html + '<p class="note">良くなる牌はありません。</p>';
+    html += `<div class="next"><div class="nrow nhead"><div class="ncell">来る牌</div><div class="nlines">${lineHead(true)}</div></div>`;
+    for (const r of rows) html += `<div class="nrow"><div class="ncell">${tileHTML(r.t, 'sm')}<span class="muted">残${4 - v[r.t]}</span></div><div class="nlines">${r.lines.join('')}</div></div>`;
+    html += '</div>';
+    if (calls.length && isMenzen(melds)) html += '<p class="note">鳴くと清一色6→5翻・混一色3→2翻・一通2→1翻、立直・ツモ・平和・一盃口は消えます。</p>';
+    return html;
+  }
+
+  // ツモ前(13枚相当)の分析
+  function render13(c) {
+    const melds = state.melds;
+    const k = K();
+    const mv = meldCounts(melds);
+    const s = shanten13(c, k);
+    const tiles = ukeireOf(c, k, s);
+    const cnt = tiles.reduce((x, t) => x + Math.max(0, 4 - c[t] - mv[t]), 0);
+    let html = `<div class="status"><span class="big ${s === 0 ? 'tenpai' : ''}">${shantenText(s)}</span>`;
+    html += `<span class="sub">${s === 0 ? '待ち' : '受入'} ${tiles.length}種 ${cnt}枚</span>`;
+    if (s > 0) {
+      const fy = fixedYaku(c);
+      if (fy.length) html += `<span class="sub">確定役: ${fy.join('・')}</span>`;
+    }
+    html += '</div>';
+    if (s === 0) html += renderWaits(c, tiles);
+    else html += `<div class="tiles" style="margin-bottom:4px">${tilesHTML(tiles, 'sm')}</div>`;
+    html += renderNext(c, s, cnt);
+    return html;
+  }
+
+  // ツモ後(14枚相当)の分析
+  function render14(c) {
+    const melds = state.melds;
+    const k = K();
+    const mv = meldCounts(melds);
+    let html = '';
+    if (isComplete(c, k)) {
+      let best = null, bt = null;
+      for (let t = 0; t < N; t++) {
+        if (!c[t]) continue;
+        const h = c.slice(); h[t]--;
+        const r = scoreWin(h, melds, t, true, rules());
+        if (r && (!best || r.key > best.key)) { best = r; bt = t; }
+      }
+      html += `<div class="status"><span class="big agari">ツモ和了</span><span class="val">${hanText(best)}</span></div>`;
+      html += `<div class="yks" style="margin-bottom:6px">${best.yaku.map(([n, h]) => `<span class="yk">${shortName(n)}${h === '役満' ? '' : h}</span>`).join('')}</div>`;
+      html += `<p class="note" style="margin-top:0">${tileHTML(bt, 'xs')} をツモった場合の最高翻数。以下は和了らずに切る場合。</p>`;
+    }
+    const opts = sortOpts(discardOptions(c.slice(), k, mv, []), melds);
+    if (state.sel === null || !opts.some((o) => o.discard === state.sel)) state.sel = opts[0].discard;
+    html += `<div class="sechead"><h3 class="sec">何を切るか</h3><span class="muted">タップで詳細</span></div><div class="cmp">${lineHead(false)}`;
+    for (const o of opts) {
+      html += `<button class="cmp-row ${o.discard === state.sel ? 'on' : ''}" data-sel="${o.discard}">${optLine(o, melds)}</button>`;
+    }
+    html += '</div>';
+    const sel = opts.find((o) => o.discard === state.sel);
+    html += `<div class="detail"><div class="dhead"><span class="muted">打</span>${tileHTML(sel.discard, 'xs')}<span class="muted">後</span>
+      <span class="tiles inl">${sel.hand.flatMap((n, t) => Array(n).fill(t)).map((t, j, arr) => tileHTML(t, 'xs' + (t === 4 && state.aka && arr.indexOf(4) === j ? ' aka' : ''))).join('')}</span></div>`;
+    html += render13(sel.hand) + '</div>';
+    return html;
+  }
+
+  function renderResult() {
+    const c = state.hand;
+    const n = total(c);
+    const box = $('result');
+    if (state.quiz) {
+      box.innerHTML = `<div class="quiz-cover"><p>この手牌の待ちは？（テンパイ）</p><button class="btn primary" id="revealBtn">答えを見る</button></div>`;
+      $('revealBtn').onclick = () => { state.quiz = false; renderResult(); };
+      return;
+    }
+    const sortBar = `<div class="sortbar"><div class="seg">
+      <button data-sort="count" class="${state.sort === 'count' ? 'on' : ''}">受入が多い順</button><button data-sort="value" class="${state.sort === 'value' ? 'on' : ''}">翻数が多い順</button></div>
+      <span class="muted">ロン＝テンパイ時の最高翻数／見込＝次でテンパイした時の最高翻数（ドラ別）</span></div>`;
+    if (phase() === 'before') box.innerHTML = sortBar + render13(c);
+    else if (phase() === 'after') box.innerHTML = sortBar + render14(c);
+    else box.innerHTML = '<p class="note" style="margin:0">ツモ前は13・10・7・4・1枚、ツモ後は14・11・8・5・2枚で判定します（鳴いた牌は入れなくてOK）。</p>';
+  }
+
+  const code = (i) => (i < 9 ? String(i + 1) : String.fromCharCode(97 + i - 9));
+  const decode = (ch) => (/[1-9]/.test(ch) ? Number(ch) - 1 : 9 + ch.charCodeAt(0) - 97);
+  function saveHash() {
+    const digits = [];
+    for (let i = 0; i < NA; i++) for (let k = 0; k < state.hand[i]; k++) digits.push(code(i));
+    const h = `${state.suit}-${digits.join('')}-${state.bakaze - 9}${state.jikaze - 9}${state.riichi ? 1 : 0}${state.aka ? 1 : 0}`;
+    try { history.replaceState(null, '', '#' + h); } catch (e) {}
+  }
+  function loadHash() {
+    const m = /^#([mps])-([1-9a-h]*)-([0-3])([0-3])([01])([01])?$/.exec(location.hash);
+    if (!m) return false;
+    state.suit = m[1];
+    state.hand = new Array(NA).fill(0);
+    for (const ch of m[2]) { const i = decode(ch); if ((i === JUNK || state.hand[i] < 4) && total(state.hand) < maxTiles()) state.hand[i]++; }
+    state.bakaze = 9 + Number(m[3]); state.jikaze = 9 + Number(m[4]); state.riichi = m[5] === '1';
+    state.aka = m[6] === '1';
+    return true;
+  }
+
+  function update() {
+    if (K() > 0) state.riichi = false;
+    normalizeAka();
+    renderControls();
+    renderResult();
+    saveHash();
+  }
+
+  $('palette').addEventListener('click', (e) => { const b = e.target.closest('[data-add]'); if (b) onPalette(b.dataset.add); });
+  $('hand').addEventListener('click', (e) => {
+    const d = e.target.closest('[data-del]');
+    if (d) {
+      const i = Number(d.dataset.del);
+      state.hand[i]--;
+      if (d.dataset.aka) state.aka = false;
+      const idx = state.order.lastIndexOf(d.dataset.aka ? 'aka' : i);
+      if (idx >= 0) state.order.splice(idx, 1);
+      return changed();
+    }
+  });
+  $('result').addEventListener('click', (e) => {
+    const so = e.target.closest('[data-sort]');
+    if (so) { state.sort = so.dataset.sort; renderResult(); return; }
+    const r = e.target.closest('[data-sel]');
+    if (r) { state.sel = Number(r.dataset.sel); renderResult(); }
+  });
+  $('result').addEventListener('change', (e) => {
+    const t = e.target.closest('[data-toggle]');
+    if (t) { state[t.dataset.toggle] = t.checked; renderResult(); }
+  });
+  $('suitSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { state.suit = b.dataset.v; update(); } });
+  $('bakaze').addEventListener('change', (e) => { state.bakaze = Number(e.target.value); update(); });
+  $('jikaze').addEventListener('change', (e) => { state.jikaze = Number(e.target.value); update(); });
+  $('riichi').addEventListener('change', (e) => { state.riichi = e.target.checked; update(); });
+  $('applyText').addEventListener('click', () => {
+    const { c, suit, aka } = parseText($('textIn').value);
+    if (suit) state.suit = suit;
+    for (let i = 0; i < N; i++) c[i] = Math.min(c[i], 4);
+    if (total(c) > maxTiles()) return flash(`手牌は最大${maxTiles()}枚です（入力: ${total(c)}枚）`);
+    state.hand = c; state.order = []; state.aka = aka; changed();
+  });
+  $('textIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('applyText').click(); });
+  $('clearBtn').addEventListener('click', () => { state.hand = new Array(NA).fill(0); state.order = []; state.aka = false; changed(); });
+  $('backBtn').addEventListener('click', () => {
+    if (state.order.length) {
+      const i = state.order.pop();
+      if (i === 'aka') { state.aka = false; state.hand[4]--; } else state.hand[i]--;
+      return changed();
+    }
+    const i = state.hand.findLastIndex((x) => x > 0);
+    if (i >= 0) { state.hand[i]--; changed(); }
+  });
+  $('quizBtn').addEventListener('click', () => {
+    const c = randomTenpai(Math.random() < 0.5 ? 'chin' : 'hon', Number($('quizLevel').value));
+    if (!c) return flash('出題に失敗しました。もう一度押してください');
+    state.hand = c; state.order = []; state.aka = false; state.sel = null; state.quiz = true; update();
+  });
+
+  loadHash();
+  update();
+}
+</script>
+</body>
+</html>
